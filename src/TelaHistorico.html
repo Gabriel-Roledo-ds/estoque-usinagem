@@ -1,0 +1,239 @@
+<script>
+/**
+ * TelaHistorico.html
+ * "Histórico" (D25, D40, D49): tudo o que foi feito no app, separado por dia, do mais novo para o mais antigo.
+ * Cada dia é uma linha com o resumo; só o mais recente vem aberto. Clicar numa ação abre a ficha numa janela
+ * por cima (a do registro de estoque fica em App.html: fichaDoRegistro).
+ */
+
+// Filtros guardados enquanto o app está aberto. Padrão: tudo, nos últimos 30 dias.
+var filtroHistorico = null;
+
+var NOMES_TABELA = { itens: 'Itens', maquinas: 'Máquinas e uso comum', categorias: 'Categorias', configuracoes: 'Configurações' };
+var UM_CADASTRO = { itens: 'item', maquinas: 'máquina ou local', categorias: 'categoria', configuracoes: 'configurações' };
+// O que aparece para cada ação, por espécie. No cadastro, a frase termina com o nome da tabela ("Editou item").
+var NOMES_ACAO = {
+  cadastro: { CADASTROU: 'Cadastrou', EDITOU: 'Editou', DESATIVOU: 'Desativou', REATIVOU: 'Reativou' },
+  acesso: { CADASTROU: 'Concedeu acesso', DESATIVOU: 'Retirou o acesso', REATIVOU: 'Devolveu o acesso', EDITOU: 'Editou usuário',
+    ADMINISTRADOR: 'Passou a administração', ENTROU: 'Entrou no app', SAIU: 'Saiu do app' },
+  pedido: { PEDIU: 'Criou pedido', APROVOU: 'Aprovou pedido', RECUSOU: 'Recusou pedido', CANCELOU: 'Cancelou pedido',
+    ENTREGOU: 'Registrou entrega', DESFEZ_ENTREGA: 'Desfez entrega' }
+};
+// Selo de cada espécie e como contar no resumo do dia: [cor, um, vários].
+var ESPECIES = { registro: ['azul', 'registro', 'registros'], cadastro: ['cinza', 'cadastro', 'cadastros'],
+  pedido: ['amarelo', 'pedido', 'pedidos'], acesso: ['verde', 'acesso', 'acessos'] };
+var DIAS_DA_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+registrarTela('historico', {
+  abrir: function (area) {
+    carregando(area, 'Carregando...');
+    garantirDadosRecentes().then(function () { desenharHistorico(area); }).catch(function (erro) {
+      area.innerHTML = '';
+      mostrarAviso(erro.message, 'erro');
+    });
+  }
+});
+
+/** Monta a escolha, os filtros e o resultado, e já busca. */
+function desenharHistorico(area) {
+  if (!filtroHistorico) filtroHistorico = { mostrar: '', inicio: diasAtrasTexto(30), fim: hojeTexto(), usuario_id: '' };
+  var f = filtroHistorico;
+  var campos = camposDoHistorico(f);
+  // Lê só os campos que estão na tela; o que é de outra escolha não filtra nada escondido.
+  var ler = function (mostrar) {
+    var novo = { mostrar: mostrar };
+    Object.keys(campos).forEach(function (nome) { novo[nome] = campos[nome].entrada.value; });
+    if (mostrar !== f.mostrar) delete novo.acao; // cada escolha tem as suas ações
+    return novo;
+  };
+  var opcoes = [{ valor: '', texto: 'Tudo' }, { valor: 'registros', texto: 'Registros' }, { valor: 'cadastros', texto: 'Cadastros' }]
+    .concat(comprasLigadas() ? [{ valor: 'pedidos', texto: 'Pedidos' }] : [], [{ valor: 'acessos', texto: 'Acessos' }]);
+  var escolha = botoesEscolha(opcoes, f.mostrar, function (mostrar) {
+    filtroHistorico = ler(mostrar);
+    desenharHistorico(area);
+  });
+  var resultado = el('div');
+  var resumo = el('span', {}, resumoDosFiltros(f));
+  var elementos = Object.keys(campos).map(function (nome) { return campo(campos[nome].rotulo, campos[nome].entrada, campos[nome].dica); });
+  var filtros = cartaoDeFiltros(elementos, function () {
+    filtroHistorico = ler(f.mostrar);
+    resumo.textContent = resumoDosFiltros(filtroHistorico);
+    return chamar('listarHistorico', filtroHistorico).then(function (r) {
+      resultado.innerHTML = '';
+      resultado.appendChild(diasDoHistorico(r, filtroHistorico));
+    });
+  }, 'Buscar');
+  filtros.elemento.classList.add('oculto');
+  area.innerHTML = '';
+  area.appendChild(el('div', { class: 'topo-historico' }, [escolha.elemento, botaoDosFiltros(resumo, filtros.elemento)]));
+  area.appendChild(filtros.elemento);
+  area.appendChild(resultado);
+  carregando(resultado, 'Buscando...');
+  filtros.botao.click();
+}
+
+/** Botão discreto que mostra os filtros em uso e abre ou fecha o cartão deles. */
+function botaoDosFiltros(resumo, cartao) {
+  var botao = el('button', { type: 'button', class: 'botao-filtros', 'aria-expanded': 'false' }, [resumo, el('span', { 'aria-hidden': 'true' }, ' ▾')]);
+  botao.addEventListener('click', function () {
+    var fechou = cartao.classList.toggle('oculto');
+    botao.setAttribute('aria-expanded', String(!fechou));
+  });
+  return botao;
+}
+
+/** "29/11/2026 a 29/12/2026 · todas as pessoas" */
+function resumoDosFiltros(f) {
+  var periodo = f.inicio && f.fim ? dataBR(f.inicio) + ' a ' + dataBR(f.fim) :
+    (f.inicio ? 'desde ' + dataBR(f.inicio) : (f.fim ? 'até ' + dataBR(f.fim) : 'todo o período'));
+  var pessoa = f.usuario_id ? (buscarNaLista('usuarios', f.usuario_id) || { nome: '?' }).nome : 'todas as pessoas';
+  var outros = ['tipo', 'item_id', 'local_id', 'tabela', 'acao'].filter(function (nome) { return f[nome]; }).length;
+  return periodo + ' · ' + pessoa + (outros ? ' · mais ' + outros + (outros === 1 ? ' filtro' : ' filtros') : '');
+}
+
+/** Os campos de filtro de cada escolha: {nome: {rotulo, entrada, dica}}. */
+function camposDoHistorico(f) {
+  var lista = function (primeira, opcoes, valor) { return seletor([{ valor: '', texto: primeira }].concat(opcoes), valor || ''); };
+  var deNomes = function (nomes) { return Object.keys(nomes).map(function (k) { return { valor: k, texto: nomes[k] }; }); };
+  var campos = {
+    inicio: { rotulo: 'De', entrada: el('input', { type: 'date', value: f.inicio }) },
+    fim: { rotulo: 'Até', entrada: el('input', { type: 'date', value: f.fim }) }
+  };
+  if (f.mostrar === 'registros') {
+    campos.tipo = { rotulo: 'Tipo', entrada: lista('Todos', deNomes(NOMES_TIPO), f.tipo) };
+    campos.item_id = { rotulo: 'Item', entrada: lista('Todos', opcoesOrdenadas('itens', function (i) { return i.descricao + (i.codigo ? ' · ' + i.codigo : ''); }), f.item_id) };
+    campos.local_id = { rotulo: 'Local', entrada: lista('Todos', opcoesOrdenadas('maquinas', function (m) { return m.titulo; }), f.local_id), dica: 'de onde, para onde ou máquina de uso' };
+  }
+  if (f.mostrar === 'cadastros') campos.tabela = { rotulo: 'Cadastro', entrada: lista('Todos', deNomes(NOMES_TABELA), f.tabela) };
+  var acoes = NOMES_ACAO[f.mostrar.replace(/s$/, '')]; // 'pedidos' -> as ações de 'pedido'
+  if (acoes) campos.acao = { rotulo: 'Ação', entrada: lista('Todas', deNomes(acoes), f.acao) };
+  campos.usuario_id = { rotulo: 'Quem fez', entrada: lista('Todos', opcoesOrdenadas('usuarios', function (u) { return u.nome; }), f.usuario_id) };
+  return campos;
+}
+
+/* ---------- Os dias ---------- */
+
+/** Um cartão com todos os dias. filtro = o que foi buscado, para completar um dia que não veio inteiro. */
+function diasDoHistorico(r, filtro) {
+  if (!r.total) return el('section', { class: 'cartao' }, el('p', { class: 'dica' }, 'Nada encontrado neste período.'));
+  var soma = filtro.tipo ? el('p', { class: 'secundario' }, numeroBR(r.quantidade) + ' unidades · ' + dinheiro(r.valor)) : null;
+  return el('section', { class: 'cartao dias' }, [soma].concat(r.dias.map(function (d, posicao) {
+    var linhas = r.linhas.filter(function (l) { return l.data_hora.slice(0, 10) === d.dia; });
+    return umDia(d, linhas, posicao === 0, filtro);
+  })));
+}
+
+/** Um dia que abre e fecha. As ações só são desenhadas (ou buscadas) na primeira vez que ele abre. */
+function umDia(d, linhas, aberto, filtro) {
+  var corpo = el('div', { class: 'acoes-do-dia' });
+  var pronto = false;
+  var preencher = function () {
+    if (pronto) return;
+    pronto = true;
+    if (linhas.length === totalDoDia(d)) { corpo.appendChild(listaDeAcoes(linhas)); return; }
+    carregando(corpo, 'Buscando este dia...');
+    chamar('listarHistorico', Object.assign({}, filtro, { inicio: d.dia, fim: d.dia })).then(function (r) {
+      corpo.innerHTML = '';
+      corpo.appendChild(listaDeAcoes(r.linhas));
+      if (r.mostrando < r.total) corpo.appendChild(el('p', { class: 'dica' }, 'Mostrando as ' + r.mostrando + ' mais recentes de ' + r.total + '. Use os filtros para ver as outras.'));
+    }).catch(function (erro) {
+      pronto = false; // abrir de novo tenta outra vez
+      corpo.innerHTML = '';
+      corpo.appendChild(el('p', { class: 'alerta' }, erro.message));
+    });
+  };
+  if (aberto) preencher();
+  var dia = el('details', { class: 'dia', open: aberto }, [
+    el('summary', {}, [el('span', { class: 'seta', 'aria-hidden': 'true' }, '›'), el('strong', {}, nomeDoDia(d.dia)),
+      el('span', { class: 'secundario' }, dataBR(d.dia)), el('span', { class: 'secundario resumo-do-dia' }, resumoDoDia(d))]),
+    corpo
+  ]);
+  dia.addEventListener('toggle', function () { if (dia.open) preencher(); });
+  return dia;
+}
+
+function totalDoDia(d) { return d.registro + d.cadastro + d.pedido + d.acesso; }
+
+/** "12 registros, 1 cadastro" */
+function resumoDoDia(d) {
+  return Object.keys(ESPECIES).filter(function (e) { return d[e]; }).map(function (e) {
+    return numeroBR(d[e]) + ' ' + ESPECIES[e][d[e] === 1 ? 1 : 2];
+  }).join(', ');
+}
+
+/** "Hoje", "Ontem" ou o dia da semana. */
+function nomeDoDia(dia) {
+  if (dia === hojeTexto()) return 'Hoje';
+  if (dia === diasAtrasTexto(1)) return 'Ontem';
+  return DIAS_DA_SEMANA[new Date(dia + 'T12:00:00').getDay()];
+}
+
+/* ---------- Cada ação ---------- */
+
+function listaDeAcoes(linhas) {
+  return el('div', {}, linhas.map(function (l) { return l.especie === 'registro' ? linhaDeRegistro(l) : linhaDeAcao(l); }));
+}
+
+function linhaDeRegistro(f) {
+  var frase = (NOMES_TIPO[f.tipo] || f.tipo) + ' de ' + numeroBR(f.quantidade) + ' un.' + (f.motivo ? ' por ' + f.motivo : '');
+  var detalhe = [f.item, ondeDoRegistro(f), f.estornado ? 'estornado' : '', f.origem === 'SIMULADO' ? 'simulado' : '',
+    f.origem === 'CARGA_INICIAL' ? 'carga inicial' : ''].filter(function (t) { return t; }).join(' · ');
+  return linhaDoHistorico(f, frase, detalhe, f.valor ? dinheiro(f.valor) : '', function () {
+    var janela = abrirJanela('Registro nº ' + f.id, fichaDoRegistro(f, function () { janela.fechar(); }));
+  });
+}
+
+/** Onde aconteceu: "D600", "D600 → T-101", "Estoque". */
+function ondeDoRegistro(f) {
+  if (f.maquina_destino) return f.maquina + ' → ' + f.maquina_destino;
+  return f.maquina ? String(f.maquina) : 'Estoque';
+}
+
+function linhaDeAcao(a) {
+  var mudou = a.acao === 'CADASTROU' || a.acao === 'ADMINISTRADOR' ? '' : String(a.mudancas || '').split('\n').join(' · ');
+  // Sem repetir o que a frase ou "quem fez" já dizem.
+  var repetido = a.nome === 'Configurações' || (a.especie === 'acesso' && a.nome === a.usuario && !mudou);
+  var detalhe = [repetido ? '' : a.nome, mudou].filter(function (t) { return t; }).join(' · ');
+  return linhaDoHistorico(a, descreverAcao(a), detalhe, '', function () { abrirJanela(descreverAcao(a), fichaDaAcao(a)); });
+}
+
+function linhaDoHistorico(l, frase, detalhe, valor, abrir) {
+  return acionavelPeloTeclado(el('div', { class: 'linha-historico' + (l.estornado ? ' inativo' : ''), onclick: abrir }, [
+    el('span', { class: 'hora' }, l.data_hora.slice(11)),
+    el('span', { class: 'selo ' + ESPECIES[l.especie][0] }, nomeComMaiuscula(ESPECIES[l.especie][1])),
+    el('div', { class: 'oque' }, [el('strong', {}, frase), detalhe ? el('div', { class: 'secundario' }, detalhe) : null]),
+    el('span', { class: 'quem' }, l.usuario),
+    el('span', { class: 'valor' }, valor)
+  ]), abrir);
+}
+
+/** "Editou item", "Concedeu acesso", "Aprovou pedido"... */
+function descreverAcao(a) {
+  var nome = NOMES_ACAO[a.especie][a.acao] || a.acao;
+  return a.especie === 'cadastro' ? nome + ' ' + (UM_CADASTRO[a.tabela] || a.tabela) : nome;
+}
+
+/** Ficha de uma ação que não é registro de estoque: quem, quando e uma linha por informação ("5 → 8"). */
+function fichaDaAcao(c) {
+  var linhas = [['Data e hora', dataBR(c.data_hora)], ['Quem fez', c.usuario], ['O que foi feito', descreverAcao(c)], ['Em quê', c.nome]];
+  String(c.mudancas || '').split('\n').forEach(function (m) {
+    var corte = m.indexOf(': '); // "Campo: antes → depois"
+    if (corte > 0) linhas.push([m.slice(0, corte), m.slice(corte + 2)]);
+  });
+  return el('dl', { class: 'ficha' }, linhas.map(function (l) { return [el('dt', {}, l[0]), el('dd', {}, String(l[1]))]; }));
+}
+
+/** Opções de um cadastro (ativos e inativos, para achar registros antigos), em ordem alfabética. */
+function opcoesOrdenadas(tabela, texto) {
+  return ((App.dados && App.dados[tabela]) || []).map(function (r) {
+    return { valor: r.id, texto: texto(r) + (r.ativo === 'sim' ? '' : ' (inativo)') };
+  }).sort(function (a, b) { return a.texto.localeCompare(b.texto); });
+}
+
+/** Data de n dias atrás em "aaaa-mm-dd". */
+function diasAtrasTexto(n) {
+  var d = new Date(Date.now() - n * 24 * 3600 * 1000);
+  var m = d.getMonth() + 1, dia = d.getDate();
+  return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dia < 10 ? '0' : '') + dia;
+}
+</script>

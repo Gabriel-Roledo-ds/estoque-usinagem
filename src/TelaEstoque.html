@@ -1,0 +1,247 @@
+<script>
+/**
+ * TelaEstoque.html
+ * Lista do estoque (seção 7): filtros Local, Mínimo, Situação (D23) e Categoria, busca, quadros com o valor em R$, as baixas de 90 dias,
+ * o estoque parado,
+ * tabela no notebook e cartões no celular. O item abre com o saldo em cada local, histórico e estorno.
+ * Usa os dados já carregados (seção 12, D44).
+ */
+registrarTela('estoque', {
+  abrir: function (area, parametros) {
+    if (parametros.itemId) { abrirDetalhe(area, parametros.itemId); return; }
+    carregando(area, 'Carregando o estoque...');
+    garantirDadosRecentes().then(function () { desenharLista(area); }).catch(function (erro) {
+      area.innerHTML = '';
+      mostrarAviso(erro.message, 'erro');
+    });
+  },
+  // Dados novos que chegaram por trás (D44). O item aberto fica como está: ele tem a sua própria busca.
+  redesenhar: function (area, parametros) { if (!parametros.itemId) desenharLista(area); }
+});
+
+// Filtros ficam guardados enquanto o app está aberto (o Início também usa o "minimo").
+var filtroEstoque = { local: '', minimo: '', situacao: '', categoria: '', busca: '' };
+
+// Filtro "Situação" (D23). acabaAntesDaReposicao fica em TelaInicio.html.
+var SITUACOES = {
+  acabam: { texto: 'Acabam antes da reposição', confere: function (i) { return acabaAntesDaReposicao(i); } },
+  parado: { texto: 'Parados há 90 dias', confere: function (i) { return i.parado; } }
+};
+
+function desenharLista(area) {
+  area.innerHTML = '';
+  var quadros = el('div', { class: 'quadros' });
+  var cartao = el('section', { class: 'cartao' });
+  var resumo = el('p', { class: 'dica' });
+  var tabela = el('div', { class: 'tabela-rolavel tabela-fixa so-notebook' }); // cabeçalho fixo ao rolar (D22)
+  var cartoes = el('div', { class: 'so-celular' });
+
+  var local = seletor([{ valor: '', texto: 'Todos' }, { valor: 'estoque', texto: 'Em estoque' }, { valor: 'uso', texto: 'Em uso' }], filtroEstoque.local);
+  var minimo = seletor([{ valor: '', texto: 'Todos' }, { valor: 'abaixo', texto: 'Abaixo do mínimo' }, { valor: 'perto', texto: 'Perto do mínimo' },
+    { valor: 'acima', texto: 'Acima do mínimo' }, { valor: 'sem', texto: 'Sem mínimo' }], filtroEstoque.minimo);
+  var situacao = seletor([{ valor: '', texto: 'Todos' }].concat(Object.keys(SITUACOES).map(function (k) { return { valor: k, texto: SITUACOES[k].texto }; })), filtroEstoque.situacao);
+  var categoria = seletor([{ valor: '', texto: 'Todas' }].concat(ativos('categorias').map(function (c) { return { valor: c.id, texto: c.nome }; })), filtroEstoque.categoria);
+  var busca = el('input', { type: 'search', placeholder: 'Código ou descrição', value: filtroEstoque.busca });
+  [local, minimo, situacao, categoria].forEach(function (s) { s.addEventListener('change', ler); });
+  busca.addEventListener('input', ler);
+
+  function ler() {
+    filtroEstoque = { local: local.value, minimo: minimo.value, situacao: situacao.value, categoria: categoria.value, busca: busca.value };
+    preencher();
+  }
+
+  function filtrados() {
+    return ativos('itens').filter(function (i) {
+      if (filtroEstoque.local === 'estoque' && i.estoque <= 0) return false;
+      if (filtroEstoque.local === 'uso' && i.em_uso <= 0) return false;
+      if (filtroEstoque.minimo && i.indicador.nivel !== filtroEstoque.minimo) return false;
+      if (filtroEstoque.situacao && !SITUACOES[filtroEstoque.situacao].confere(i)) return false;
+      if (filtroEstoque.categoria && Number(i.categoria_id) !== Number(filtroEstoque.categoria)) return false;
+      return combinaBusca(filtroEstoque.busca, [i.codigo, i.descricao, i.fornecedor].join(' '));
+    }).sort(function (a, b) { return String(a.descricao).localeCompare(String(b.descricao)); });
+  }
+
+  function preencher() {
+    var itens = filtrados();
+    var total = 0, emEstoque = 0, emUso = 0, baixas90 = 0, valorParado = 0, parados = 0;
+    var valor90 = App.dados.painel.baixas_90_por_item;
+    itens.forEach(function (i) {
+      total += i.valor_total; emEstoque += i.valor_estoque; emUso += i.valor_em_uso;
+      baixas90 += valor90[i.id] || 0;
+      if (i.parado) { parados++; valorParado += i.valor_total; }
+    });
+    // Clicar num quadro de situação liga o filtro (clicar de novo desliga).
+    var filtrarSituacao = function (k) { return function () { situacao.value = filtroEstoque.situacao === k ? '' : k; ler(); }; };
+    var filtrado = itens.length < ativos('itens').length ? ' (itens filtrados)' : '';
+    quadros.innerHTML = '';
+    quadros.appendChild(quadroEmReais('Estoque total' + filtrado, total, [['Em estoque', dinheiroInteiro(emEstoque)], ['Em uso', dinheiroInteiro(emUso)]]));
+    // Quanto saiu em baixas (de qualquer motivo) nos últimos 90 dias, dos mesmos itens.
+    quadros.appendChild(quadroEmReais('Baixas, últimos 90 dias' + filtrado, baixas90, 'todos os motivos'));
+    quadros.appendChild(quadroEmReais('Parado há 90 dias' + filtrado, valorParado, numeroBR(parados) + ' item(ns) sem movimento', '', filtrarSituacao('parado'),
+      { dica: dinheiro(valorParado) + '. Nenhuma baixa, envio para máquina ou transferência nos últimos 90 dias' }));
+    resumo.textContent = itens.length + ' item(ns) na lista.';
+    var nomeCategoria = function (i) { return (buscarNaLista('categorias', i.categoria_id) || {}).nome || ''; };
+    var abrir = function (i) { return function () { mostrarTela('estoque', { itemId: i.id }); }; };
+
+    tabela.innerHTML = '';
+    tabela.appendChild(el('table', {}, [
+      // "Valor total" fica ao lado de "Estoque total", que é a quantidade a que ele corresponde (D22).
+      // D29: o código fica embaixo da descrição, o fornecedor embaixo da categoria,
+      // e "Em uso" mostra o número com os locais resumidos ("T-101 +5"; a lista inteira ao passar o mouse).
+      el('tr', {}, ['Descrição padronizada', 'Categoria', 'Em estoque', 'Em uso', 'Estoque total', 'Valor total', 'Mínimo', 'Dura']
+        .map(function (t, k) { return el('th', { class: [2, 3, 4, 5, 7].indexOf(k) >= 0 ? 'num' : '' }, t); })),
+      itens.map(function (i) {
+        return el('tr', { class: 'clicavel', onclick: abrir(i) }, [
+          el('td', {}, [i.descricao, el('div', { class: 'secundario' }, i.codigo || 'sem código')]), el('td', {}, [nomeCategoria(i), el('div', { class: 'secundario' }, i.fornecedor || 'sem fornecedor')]),
+          el('td', { class: 'num' }, numeroBR(i.estoque)),
+          el('td', { class: 'num', title: textoLocais(i) }, i.em_uso ? [numeroBR(i.em_uso), el('div', { class: 'secundario' }, resumoLocais(i, 1))] : '—'),
+          el('td', { class: 'num' }, el('strong', {}, numeroBR(i.total))), el('td', { class: 'num' }, dinheiro(i.valor_total)),
+          el('td', {}, [seloIndicador(i.indicador), el('div', { class: 'secundario' }, 'mín. ' + (i.estoque_minimo === '' ? '—' : i.estoque_minimo))]),
+          el('td', { class: 'num' }, textoDura(i))
+        ]);
+      })
+    ]));
+
+    cartoes.innerHTML = '';
+    itens.forEach(function (i) {
+      cartoes.appendChild(el('div', { class: 'cartao-item', onclick: abrir(i) }, [
+        el('div', { class: 'linha' }, [el('strong', {}, i.descricao), seloIndicador(i.indicador)]),
+        el('div', { class: 'secundario' }, (i.codigo ? 'Cód. ' + i.codigo : 'Sem código') + ' · ' + nomeCategoria(i) + (i.fornecedor ? ' · ' + i.fornecedor : '')),
+        el('div', { class: 'linha' }, [el('span', {}, 'Em estoque: ' + i.estoque + ' · em uso: ' + i.em_uso), el('strong', {}, 'Total: ' + i.total)]),
+        i.locais.length ? el('div', { class: 'secundario' }, 'Em uso em: ' + textoLocais(i)) : null,
+        i.cobertura_dias !== null ? el('div', { class: 'secundario' }, ['Dura ', textoDura(i)]) : null,
+        el('div', { class: 'linha secundario' }, [el('span', {}, 'Mínimo: ' + (i.estoque_minimo === '' ? '—' : i.estoque_minimo)), el('span', {}, 'Valor total ' + dinheiro(i.valor_total))])
+      ]));
+    });
+    if (!itens.length) cartoes.appendChild(el('p', { class: 'dica' }, 'Nenhum item.'));
+  }
+
+  // Busca primeiro, na largura toda; os quatro filtros embaixo, numa linha (D33).
+  cartao.appendChild(el('div', { class: 'filtros filtros-estoque' }, [campo('Busca', busca), campo('Local', local), campo('Mínimo', minimo), campo('Situação', situacao), campo('Categoria', categoria)]));
+  cartao.appendChild(el('div', { class: 'linha-botoes' }, [resumo, el('button', { type: 'button', class: 'botao pequeno', style: 'margin-left:auto', onclick: function () {
+    carregando(area, 'Atualizando o estoque...');
+    recarregarDados().then(function () { desenharLista(area); }).catch(function (erro) { mostrarAviso(erro.message, 'erro'); });
+  } }, 'Atualizar')]));
+  cartao.appendChild(tabela);
+  cartao.appendChild(cartoes);
+  area.appendChild(quadros);
+  area.appendChild(cartao);
+  preencher();
+}
+
+/** Cobertura em dias ("27 dias", vermelho se dura menos que o prazo) ou "—" sem consumo (D23). */
+function textoDura(item) {
+  if (item.cobertura_dias === null || item.cobertura_dias === undefined) return '—';
+  var texto = item.cobertura_dias + (item.cobertura_dias === 1 ? ' dia' : ' dias');
+  return acabaAntesDaReposicao(item) ? el('span', { class: 'selo vermelho' }, texto) : texto;
+}
+
+function abrirDetalhe(area, itemId) {
+  carregando(area, 'Carregando o item...');
+  chamar('detalheItem', itemId).then(function (d) {
+    area.innerHTML = '';
+    var item = d.item;
+    var cartao = el('section', { class: 'cartao' });
+    cartao.appendChild(el('h2', {}, item.descricao));
+    cartao.appendChild(el('p', { class: 'secundario' }, [
+      (item.codigo ? 'Cód. ' + item.codigo : 'Sem código') + ' · ' + item.categoria + (item.fornecedor ? ' · ' + item.fornecedor : '') +
+      ' · mínimo ' + (item.estoque_minimo === '' ? 'não definido' : item.estoque_minimo) +
+      (item.valor_unitario === '' ? '' : ' · ' + dinheiro(item.valor_unitario) + ' cada')
+    ]));
+    if (item.foto_id) cartao.appendChild(el('img', { src: fotoUrl(item.foto_id), alt: 'Foto do item', loading: 'lazy', style: 'max-width:200px;border-radius:6px' }));
+    cartao.appendChild(el('p', { class: 'resumo-saldo' }, ['Estoque total: ' + d.saldo.total + ' ', seloIndicador(item.indicador)]));
+    cartao.appendChild(el('p', {}, 'Em estoque: ' + d.saldo.estoque + ' · Em uso: ' + d.saldo.em_uso + ' · Baixas (desde o início): ' + d.saldo.baixas));
+
+    cartao.appendChild(el('h3', {}, 'Onde está em uso'));
+    if (!d.saldo.locais.length) {
+      cartao.appendChild(el('p', { class: 'dica' }, 'Nenhuma unidade em uso.'));
+    } else {
+      cartao.appendChild(el('div', { class: 'tabela-rolavel' }, el('table', {}, [
+        el('tr', {}, [el('th', {}, 'Local'), el('th', { class: 'num' }, 'Qtd'), el('th', {}, 'Último envio'), el('th', {}, 'Quem registrou')]),
+        d.saldo.locais.map(function (l) {
+          return el('tr', {}, [el('td', {}, l.titulo + (l.setor ? ' (' + l.setor + ')' : '')), el('td', { class: 'num' }, String(l.quantidade)),
+            el('td', {}, dataBR(l.ultimo_envio)),
+            el('td', {}, l.responsavel || '')]);
+        })
+      ])));
+    }
+
+    if (comprasLigadas() && d.pedidos_abertos.length) {
+      cartao.appendChild(el('h3', {}, 'Pedidos em aberto'));
+      d.pedidos_abertos.forEach(function (l) {
+        cartao.appendChild(el('p', {}, 'Pedido ' + l.pedido_id + (l.numero_sc ? ' (' + l.numero_sc + ')' : '') + ' de ' + dataBR(l.data_pedido) + ': ' +
+          NOMES_STATUS[l.status] + ', pedido ' + l.qtd_pedida + (l.qtd_aprovada === '' ? '' : ', aprovado ' + l.qtd_aprovada) + ', entregue ' + l.entregue));
+      });
+    }
+
+    cartao.appendChild(el('h3', {}, 'Histórico'));
+    cartao.appendChild(listaHistorico(d.historico, function () { recarregarDados(); abrirDetalhe(area, itemId); }));
+    if (d.tem_mais_antigos) cartao.appendChild(botaoRegistrosAntigos(d));
+    area.appendChild(cartao);
+  }).catch(function (erro) {
+    area.innerHTML = '';
+    mostrarAviso(erro.message, 'erro');
+  });
+}
+
+/** O histórico mostra só os últimos 12 meses (D26). Este botão abre os registros do item de antes disso. */
+function botaoRegistrosAntigos(d) {
+  var vespera = new Date(d.historico_desde + 'T12:00:00');
+  vespera.setDate(vespera.getDate() - 1);
+  var dois = function (n) { return (n < 10 ? '0' : '') + n; };
+  var fim = vespera.getFullYear() + '-' + dois(vespera.getMonth() + 1) + '-' + dois(vespera.getDate());
+  return el('p', { class: 'nao-imprimir' }, [
+    el('span', { class: 'secundario' }, 'Histórico desde ' + dataBR(d.historico_desde) + '. '),
+    el('button', {
+      type: 'button', class: 'botao pequeno',
+      onclick: function () { abrirListaDeRegistros('Registros mais antigos de ' + d.item.codigo, { item_id: d.item.id, fim: fim }); }
+    }, 'Ver registros mais antigos')
+  ]);
+}
+
+function listaHistorico(historico, aoEstornar) {
+  var lista = el('ul', { class: 'lista' });
+  var LIMITE_HISTORICO = 30;
+  historico.forEach(function (m, posicao) {
+    if (posicao === LIMITE_HISTORICO) {
+      lista.appendChild(el('li', { class: 'secundario' }, el('button', {
+        type: 'button', class: 'botao pequeno nao-imprimir',
+        onclick: function () {
+          Array.prototype.forEach.call(lista.querySelectorAll('.oculto'), function (li) { li.classList.remove('oculto'); });
+          this.parentNode.remove();
+        }
+      }, 'Mostrar todo o histórico (' + historico.length + ')')));
+    }
+    var acoes = el('div');
+    var detalhes = [dataBR(m.data_hora), m.usuario];
+    if (m.tipo === 'BAIXA') {
+      detalhes.push('máquina: ' + (m.maquina_uso || 'não identificada'));
+    }
+    if (m.valor_unitario !== '') detalhes.push(dinheiro(m.valor_unitario) + ' cada');
+    if (m.observacao) detalhes.push(m.observacao);
+    lista.appendChild(el('li', { class: (m.estornado ? 'inativo' : '') + (posicao >= LIMITE_HISTORICO ? ' oculto' : '') }, [
+      el('div', { class: 'principal-texto' }, [
+        el('div', {}, [descreverMovimento(m), m.estornado ? ' (estornado)' : '', ' ',
+          m.origem === 'SIMULADO' ? el('span', { class: 'selo simulado' }, 'simulado') : null,
+          m.origem === 'CARGA_INICIAL' ? el('span', { class: 'selo cinza' }, 'carga inicial') : null]),
+        el('div', { class: 'secundario' }, detalhes.join(' · ')),
+        acoes
+      ])
+    ]));
+    if (m.pode_estornar) {
+      var botaoEstornar = el('button', {
+        type: 'button', class: 'botao pequeno perigo nao-imprimir',
+        onclick: function () {
+          var caixa = caixaEstorno(m, aoEstornar);
+          acoes.innerHTML = '';
+          acoes.appendChild(caixa);
+          abrirPasso(caixa, function () { acoes.innerHTML = ''; acoes.appendChild(botaoEstornar); });
+        }
+      }, 'Estornar');
+      acoes.appendChild(botaoEstornar);
+    }
+  });
+  if (!historico.length) lista.appendChild(el('li', { class: 'secundario' }, 'Sem movimentos.'));
+  return lista;
+}
+</script>

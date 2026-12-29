@@ -1,0 +1,8 @@
+id,nome,ativo,consumivel
+1,Pastilha / Inserto,sim,não
+2,Broca / Ponta,sim,não
+3,Macho / Rosca,sim,não
+4,Fresa,sim,não
+5,Suporte / Cone,sim,não
+6,Fluido / Óleo,sim,sim
+7,Outros,sim,não

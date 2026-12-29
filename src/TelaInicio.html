@@ -1,0 +1,283 @@
+<script>
+/**
+ * TelaInicio.html
+ * "Visão geral" (seção 7, D47): busca rápida, faixa de números, baixas do mês com o mês passado ao fundo,
+ * situação das baixas do ano, itens que acabam primeiro e tendência dos últimos 12 meses.
+ *
+ * De onde vêm os números: quase tudo de App.dados, que já está carregado. Os do ano vêm de painelDoAno,
+ * uma chamada à parte: a tela aparece antes, e esses três lugares se preenchem quando ela chega.
+ */
+var COR_MES_ATUAL = '#2f6db5';
+var COR_MES_PASSADO = '#94a0b0';
+
+registrarTela('inicio', {
+  abrir: function (area) {
+    carregando(area, 'Carregando...');
+    garantirDadosRecentes().then(function () { desenharInicio(area); }).catch(function (erro) {
+      area.innerHTML = '';
+      mostrarAviso(erro.message, 'erro');
+    });
+  },
+  redesenhar: function (area) { desenharInicio(area); } // dados novos que chegaram por trás (D44)
+});
+
+/** refazer: true só em "Atualizar números" (o servidor refaz a conta do ano). */
+function desenharInicio(area, refazer) {
+  if (App.telaAtual !== 'inicio') return; // a pessoa já foi para outra tela
+  area.innerHTML = '';
+  var itens = ativos('itens');
+  colocarBuscaNoTopo(area, itens);
+  var doAno = { quadro: quadroDoAno(null), situacao: cartaoSituacao(null), tendencia: cartaoTendenciaDoInicio(null) };
+  area.appendChild(el('div', { class: 'quadros' }, quadrosDoInicio(itens, doAno.quadro)));
+  area.appendChild(doisCartoes(cartaoBaixasMes(App.dados.painel), doAno.situacao, true));
+  area.appendChild(doisCartoes(cartaoAcabam(itens), doAno.tendencia, false));
+  preencherNumerosDoAno(doAno, refazer);
+}
+
+/** A busca e "Atualizar números" ficam ao lado do título (D47). */
+function colocarBuscaNoTopo(area, itens) {
+  var busca = buscaRapida(itens);
+  var topo = document.getElementById('topo-direita');
+  topo.innerHTML = '';
+  topo.appendChild(busca);
+  topo.appendChild(el('button', { type: 'button', class: 'botao', onclick: function () {
+    carregando(area, 'Atualizando...');
+    recarregarDados().then(function () { desenharInicio(area, true); }).catch(function (erro) { mostrarAviso(erro.message, 'erro'); });
+  } }, 'Atualizar números'));
+  focarNoComputador(busca.querySelector('input'));
+}
+
+/* ---------- Faixa de números ---------- */
+
+function quadrosDoInicio(itens, quadroAno) {
+  var soma = function (campo) { return itens.reduce(function (total, i) { return total + i[campo]; }, 0); };
+  var noNivel = function (nivel) { return itens.filter(function (i) { return i.indicador.nivel === nivel; }).length; };
+  var irEstoque = function (nivel) { return function () { filtroEstoque.minimo = nivel; filtroEstoque.situacao = ''; mostrarTela('estoque'); }; };
+  var deItens = 'de ' + numeroBR(itens.length) + (itens.length === 1 ? ' item' : ' itens');
+  return [
+    quadroEmReais('Estoque total', soma('valor_total'), [['Em estoque', dinheiroInteiro(soma('valor_estoque'))], ['Em uso', dinheiroInteiro(soma('valor_em_uso'))]], '', irEstoque('')),
+    quadroBaixasDoMes(App.dados.painel.baixas_mes),
+    quadroAno,
+    quadro('Abaixo do mínimo', numeroBR(noNivel('abaixo')), deItens, 'vermelho', irEstoque('abaixo')),
+    quadro('Perto do mínimo', numeroBR(noNivel('perto')), deItens, 'amarelo', irEstoque('perto')),
+    quadroPedidos()
+  ];
+}
+
+/** Itens de pedido ainda não concluídos (D43). Com as compras desligadas (D18), só avisa. */
+function quadroPedidos() {
+  if (!comprasLigadas()) return quadro('Pedidos em aberto', 'Pedidos off', 'sistema de pedidos desligado', 'texto apagado');
+  var p = App.dados.pedidos_abertos;
+  return quadro('Pedidos em aberto', numeroBR(p.total), [['Esperam aprovação', numeroBR(p.aprovacao)], ['Esperam entrega', numeroBR(p.entrega)]], '',
+    function () { mostrarTela('pedidos', { aba: 'controle' }); });
+}
+
+/**
+ * Baixas do mês com a comparação num selo (D29): "+93%" em vermelho (baixa a mais é ruim), "−11%" em verde.
+ * O valor do mês passado aparece ao passar o mouse.
+ */
+function quadroBaixasDoMes(mes) {
+  var antes = mes.valor_anterior_mesmo_dia;
+  var abrir = function () { abrirRelatorioDesde(hojeTexto().slice(0, 7) + '-01'); };
+  if (!antes) return quadroEmReais('Baixas do mês', mes.valor, 'sem baixas no mesmo período do mês passado', '', abrir);
+  var variacao = Math.round((mes.valor - antes) / antes * 100);
+  var sinal = variacao > 0 ? '+' : (variacao < 0 ? '−' : '');
+  return quadroEmReais('Baixas do mês', mes.valor, 'vs. mês passado', '', abrir, {
+    selo: { texto: sinal + Math.abs(variacao) + '%', cor: variacao > 0 ? 'vermelho' : (variacao < 0 ? 'verde' : 'cinza') },
+    dica: dinheiro(mes.valor) + '. Mês passado, até o mesmo dia: ' + dinheiro(antes)
+  });
+}
+
+/** O relatório de Ferramentas de um dia até hoje, sem outros filtros: o total de lá é o número clicado (D47). */
+function abrirRelatorioDesde(inicio) {
+  filtroFerramentas = { inicio: inicio, fim: hojeTexto(), categoria_id: '', item_id: '' };
+  mostrarTela('relatorios', { aba: 'ferramentas' });
+}
+
+/* ---------- Números do ano (D43) ---------- */
+
+/**
+ * Mostra os números do ano que já temos e, se passaram de 1 minuto ou alguém salvou algo, busca os novos.
+ * Sem internet, ficam os que já estavam; se não havia nenhum, os três lugares avisam.
+ */
+function preencherNumerosDoAno(lugares, refazer) {
+  var guardado = App.painelDoAno;
+  if (guardado) trocarNumerosDoAno(lugares, guardado.dados);
+  if (guardado && !refazer && guardado.salvos === App.salvos && Date.now() - guardado.recebido_em < IDADE_DADOS_NOVOS_MS) return Promise.resolve();
+  var salvos = App.salvos;
+  return chamar('painelDoAno', !!refazer).then(function (dados) {
+    App.painelDoAno = { dados: dados, recebido_em: Date.now(), salvos: salvos };
+    trocarNumerosDoAno(lugares, dados);
+  }).catch(function () { if (!guardado) trocarNumerosDoAno(lugares, { falhou: true }); });
+}
+
+/** Troca cada um dos três lugares pela versão com os números. */
+function trocarNumerosDoAno(lugares, dados) {
+  var novos = { quadro: quadroDoAno(dados), situacao: cartaoSituacao(dados), tendencia: cartaoTendenciaDoInicio(dados) };
+  Object.keys(novos).forEach(function (nome) {
+    var tinhaFoco = lugares[nome] === document.activeElement;
+    lugares[nome].replaceWith(novos[nome]);
+    lugares[nome] = novos[nome];
+    if (tinhaFoco) novos[nome].focus();
+  });
+}
+
+/** O cartão enquanto os números não chegam, quando falham ou quando não há baixas. null = desenhar o gráfico. */
+function cartaoSemNumeros(titulo, dados, vazio, textoVazio) {
+  var texto = !dados ? 'Carregando...' : (dados.falhou ? 'Não foi possível carregar. Clique em "Atualizar números".' : (vazio ? textoVazio : ''));
+  return texto ? el('section', { class: 'cartao' }, [el('h3', {}, titulo), el('p', { class: 'dica' }, texto)]) : null;
+}
+
+function quadroDoAno(dados) {
+  if (!dados || dados.falhou) return quadro('Baixas do ano atual', dados ? '—' : '...', dados ? 'não carregou' : 'carregando');
+  return quadroEmReais('Baixas do ano atual', dados.total.valor, [['Quebra + desgaste', dinheiroInteiro(dados.quebra_desgaste.valor)]], '',
+    function () { abrirRelatorioDesde(dados.ano + '-01-01'); });
+}
+
+/** Rosca: unidades do ano por motivo. Clicar abre os registros. */
+function cartaoSituacao(dados) {
+  var titulo = 'Situação das baixas';
+  var aviso = cartaoSemNumeros(titulo, dados, dados && dados.total && !dados.total.quantidade, 'Nenhuma baixa registrada em ' + (dados && dados.ano) + '.');
+  if (aviso) return aviso;
+  var quantos = {};
+  dados.por_motivo.forEach(function (l) { quantos[l.motivo] = l.quantidade; });
+  var motivos = motivosNaTela(dados.por_motivo.filter(function (l) { return l.quantidade; }));
+  return cartaoDaRosca(titulo, motivos.map(function (m) {
+    return { nome: nomeMotivo(m), cor: CORES_MOTIVO[m], valor: quantos[m], abrir: function () {
+      verRegistros(filtroDesde(dados.ano + '-01-01'), { motivo: m }, 'Baixas por ' + m + ' em ' + dados.ano);
+    } };
+  }), [numeroBR(dados.total.quantidade), 'unidades no ano'], numeroBR);
+}
+
+/** Linhas: unidades por motivo nos últimos 12 meses. */
+function cartaoTendenciaDoInicio(dados) {
+  var teve = dados && dados.meses ? Object.keys(CORES_MOTIVO).filter(function (m) { return dados.meses.some(function (l) { return l[m]; }); }) : [];
+  var aviso = cartaoSemNumeros('Tendência de cada motivo', dados, !teve.length, 'Nenhuma baixa nos últimos 12 meses.');
+  if (aviso) return aviso;
+  var motivos = motivosNaTela(teve.map(function (m) { return { motivo: m }; }));
+  var base = filtroDesde(dados.meses[0].mes + '-01');
+  return cartaoTendencia(dados.meses, motivos, function (i, coluna) {
+    var mes = dados.meses[i].mes, motivo = motivos[coluna - 1];
+    verRegistros(base, { mes: mes, motivo: motivo }, 'Baixas por ' + motivo + ' em ' + mesBR(mes));
+  });
+}
+
+/** Filtro da lista de registros com as mesmas regras dos relatórios, de um dia até hoje. */
+function filtroDesde(inicio) { return { inicio: inicio, fim: hojeTexto(), categoria_id: '', item_id: '', regras_de_relatorio: true }; }
+
+/* ---------- Busca ---------- */
+
+/** Busca de qualquer item pelo código ou descrição; clicar no resultado abre o item (Enter abre o primeiro, D22). */
+function buscaRapida(itens) {
+  var campoBusca = el('input', { type: 'search', placeholder: 'Buscar item por código ou descrição', 'aria-label': 'Buscar item' });
+  var resultados = el('ul', { class: 'lista busca-resultados' });
+  var achados = [];
+  campoBusca.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && achados.length) { e.preventDefault(); mostrarTela('estoque', { itemId: achados[0].id }); }
+  });
+  campoBusca.addEventListener('input', function () {
+    resultados.innerHTML = '';
+    achados = [];
+    if (!campoBusca.value.trim()) return;
+    achados = itens.filter(function (i) { return combinaBusca(campoBusca.value, i.codigo + ' ' + i.descricao); }).slice(0, 8);
+    achados.forEach(function (i) {
+      resultados.appendChild(el('li', { class: 'clicavel', onclick: function () { mostrarTela('estoque', { itemId: i.id }); } }, [
+        fotoDoItem(i),
+        el('div', { class: 'principal-texto' }, [
+          el('div', {}, i.descricao),
+          el('div', { class: 'secundario' }, [(i.codigo ? 'Cód. ' + i.codigo : 'Sem código') + ' · total ' + i.total +
+            (i.locais.length ? ' · em uso em ' + textoLocais(i) : '') + ' · ', seloIndicador(i.indicador)])
+        ])
+      ]));
+    });
+    if (!achados.length) resultados.appendChild(el('li', { class: 'secundario' }, 'Nenhum item encontrado.'));
+  });
+  return el('div', { class: 'busca-rapida' }, [campoBusca, resultados]);
+}
+
+/* ---------- Cartões ---------- */
+
+/** Linha: baixas (R$) acumuladas no mês atual, com o mês passado inteiro ao fundo, tracejado (D23). */
+function cartaoBaixasMes(painel) {
+  var titulo = 'Baixas acumuladas no mês, em R$';
+  var atual = painel.acumulado_mes, anterior = painel.acumulado_mes_anterior;
+  var ultimo = function (dias) { return dias.length ? dias[dias.length - 1].valor : 0; };
+  if (!ultimo(atual) && !ultimo(anterior)) return el('section', { class: 'cartao' }, [el('h3', {}, titulo), el('p', { class: 'dica' }, 'Nenhuma baixa neste mês nem no mês passado.')]);
+  var linhas = [['Dia', 'Este mês', 'Mês passado']];
+  for (var d = 0; d < Math.max(atual.length, anterior.length); d++) {
+    linhas.push([String(d + 1), atual[d] ? atual[d].valor : null, anterior[d] ? anterior[d].valor : null]);
+  }
+  var grafico = el('div', { class: 'grafico' });
+  desenharGrafico(grafico, 'linha', linhas, [COR_MES_ATUAL, COR_MES_PASSADO], false, {
+    altura: 320, formatarDica: dinheiro, passoDosRotulos: 5, descricao: titulo + ': este mês e o mês passado',
+    series: { 0: { lineWidth: 3, area: true, pontoFinal: true }, 1: { lineWidth: 2, tracejada: true } }
+  });
+  return el('section', { class: 'cartao' }, [el('h3', {}, titulo), grafico]);
+}
+
+/** O item dura menos que o prazo de entrega? (cobertura vazia = sem consumo, não conta). */
+function acabaAntesDaReposicao(item) {
+  return item.cobertura_dias !== null && item.cobertura_dias !== undefined && item.cobertura_dias < item.prazo_dias;
+}
+
+/**
+ * O prazo pode ser uma média com casas (17,33 dias). Arredonda para cima, para o texto concordar com a cor:
+ * um item que dura 17 dias fica em vermelho, e o prazo aparece como 18.
+ */
+function prazoInteiro(item) { return Math.ceil(item.prazo_dias); }
+
+/** Até 6 itens que duram menos que prazo + intervalo entre pedidos; em vermelho os que duram menos que o prazo (D23). */
+function cartaoAcabam(itens) {
+  var lista = itens.filter(function (i) { return i.cobertura_dias !== null && i.cobertura_dias < i.periodo_dias; })
+    .sort(function (a, b) { return a.cobertura_dias - b.cobertura_dias; });
+  var explicacao = 'Quantos dias o estoque total dura no ritmo das baixas dos últimos ' + App.dados.config.janela_consumo_dias +
+    ' dias. Em vermelho, os que duram menos que o prazo de entrega.';
+  var linhas = lista.slice(0, 6).map(function (i) {
+    var abrir = function () { mostrarTela('estoque', { itemId: i.id }); };
+    return acionavelPeloTeclado(el('div', { class: 'clicavel', onclick: abrir, title: i.descricao }, [
+      el('span', {}, [el('div', { class: 'nome' }, i.descricao),
+        el('small', {}, (i.total === 1 ? 'resta 1' : 'restam ' + numeroBR(i.total)) + ' · entrega em ' + prazoInteiro(i) + ' dias')]),
+      el('b', { class: 'selo ' + (acabaAntesDaReposicao(i) ? 'vermelho' : 'cinza') }, i.cobertura_dias + (i.cobertura_dias === 1 ? ' dia' : ' dias'))
+    ]), abrir);
+  });
+  return el('section', { class: 'cartao' }, [
+    el('h3', { title: explicacao }, 'Acabam primeiro'),
+    lista.length ? el('div', { class: 'lista-acabam' }, linhas) : el('p', { class: 'dica' }, 'Nenhum item perto de acabar no ritmo atual.'),
+    lista.length > 6 ? el('button', { type: 'button', class: 'botao pequeno', onclick: function () {
+      filtroEstoque.minimo = ''; filtroEstoque.situacao = 'acabam'; mostrarTela('estoque');
+    } }, 'Ver no Estoque') : null
+  ]);
+}
+
+/* ---------- Quadro de número, usado em várias telas ---------- */
+
+/** Quadro com valor em R$, sem centavos; o valor exato aparece ao passar o mouse (D47). */
+function quadroEmReais(titulo, valor, legenda, cor, aoTocar, extra) {
+  return quadro(titulo, dinheiroInteiro(valor), legenda, cor, aoTocar, Object.assign({ dica: dinheiro(valor) }, extra || {}));
+}
+
+/**
+ * Quadro de número. legenda: um texto ou uma lista (uma linha cada); [nome, valor] põe o valor à direita.
+ * cor: 'vermelho', 'amarelo' ou 'verde' pintam o número; 'texto' diminui a letra (quando não é número); vazio = branco.
+ * extra (opcional, D29): {selo: {texto, cor}} selo antes da legenda;
+ * {dica: '...'} texto ao passar o mouse.
+ */
+function quadro(titulo, numero, legenda, cor, aoTocar, extra) {
+  extra = extra || {};
+  var atributos = { class: 'quadro ' + (cor || '') };
+  if (extra.dica) atributos.title = extra.dica;
+  if (aoTocar) { atributos.class += ' clicavel'; atributos.onclick = aoTocar; }
+  var legendas = [].concat(legenda === undefined || legenda === null ? [] : legenda);
+  var bloco = el('div', atributos, [
+    el('div', { class: 'titulo' }, titulo),
+    el('div', { class: 'numero' }, numero),
+    // O selo fica na mesma linha da primeira legenda, que diz contra o que ele compara (D29).
+    legendas.map(function (t, i) {
+      if (Array.isArray(t)) return el('div', { class: 'legenda dupla' }, [el('span', {}, t[0]), el('b', {}, t[1])]);
+      var selo = (i === 0 && extra.selo) ? el('span', { class: 'selo ' + extra.selo.cor }, extra.selo.texto) : null;
+      return el('div', { class: 'legenda' + (selo ? ' com-selo' : '') }, [selo, t]);
+    })
+  ]);
+  return aoTocar ? acionavelPeloTeclado(bloco, aoTocar) : bloco; // Tab e Enter também abrem (D22)
+}
+</script>

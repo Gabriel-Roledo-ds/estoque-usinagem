@@ -1,0 +1,369 @@
+<style>
+  /*
+   * Estilo.html
+   * Aparência de todas as telas (seção 7, D46): barra azul no topo, faixa azul de números, cartões brancos arredondados.
+   * Feito primeiro para o computador e funcionando no celular (D21). Cores do indicador sempre acompanhadas de texto.
+   * As cores ficam todas aqui em cima: para mudar o tom de uma, mude só nesta lista.
+   */
+  :root {
+    --barra: #16305a; --barra-texto: #c3d1e8; --barra-ativo: #2c4a78; --barra-linha: #34507e;
+    --destaque: #f28c28; --destaque-texto: #241300; --azul: #2f6db5; --azul-escuro: #1f4e8c;
+    --fundo: #e6edf6; --texto: #14233c; --cinza: #54647e; --borda: #e0e8f2; --borda-campo: #b9c7da; --claro: #f4f7fb;
+    --vermelho-fundo: #fbe1de; --vermelho-texto: #96271e; --verde-fundo: #dcf3e6; --verde-texto: #14613a;
+    --amarelo-fundo: #fdeec4; --amarelo-texto: #5c4400;
+    --raio: 22px; --altura-barra: 68px;
+  }
+  * { box-sizing: border-box; }
+  html { overflow-y: scroll; } /* a barra de rolagem sempre presente: o menu não pula de lugar entre telas */
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; font-size: 15px; color: var(--texto); background: var(--fundo); }
+  button, input, select, textarea { font-family: inherit; }
+  :focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+
+  /* ----- Barra do topo e menu (D46) ----- */
+  .barra { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; height: var(--altura-barra); padding: 0 32px;
+    background: var(--barra); color: #fff; }
+  .barra :focus-visible { outline-color: var(--destaque); }
+  .marca { font-weight: 600; font-size: 17px; white-space: nowrap; }
+  .marca::before { content: ''; display: inline-block; width: 15px; height: 15px; border-radius: 5px; background: var(--destaque); margin-right: 10px; vertical-align: -1px; }
+  .menu { flex: 1; display: flex; align-items: center; gap: 10px; }
+  #menu-itens { flex: 1; display: flex; justify-content: center; gap: 4px; }
+  .menu-caixa { position: relative; }
+  .menu-grupo, .menu-item { background: none; border: 0; cursor: pointer; font-size: 15px; white-space: nowrap; }
+  .menu-grupo { color: var(--barra-texto); padding: 9px 16px; border-radius: 20px; min-height: 40px; }
+  .menu-grupo:hover { color: #fff; }
+  .menu-grupo.ativo { background: var(--barra-ativo); color: #fff; font-weight: 600; }
+  .menu-caixa .seta { display: inline-block; margin-left: 8px; transform: rotate(90deg); }
+  .menu-caixa [aria-expanded="true"] .seta { transform: rotate(-90deg); }
+  .menu-sub { display: none; }
+  [aria-expanded="true"] + .menu-sub { display: block; }
+  .menu-item { display: block; width: 100%; text-align: left; color: var(--texto); padding: 10px 14px; border-radius: 12px; min-height: 40px; }
+  .menu-item:hover { background: var(--fundo); }
+  .menu-item.ativo { background: var(--fundo); font-weight: 600; }
+  .menu-pessoa { display: flex; align-items: center; gap: 12px; }
+  #usuario-nome { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--barra-texto); }
+  .botao.sair { background: none; border-color: var(--barra-linha); color: var(--barra-texto); font-weight: 400; white-space: nowrap; }
+  .botao.sair:hover { border-color: var(--barra-texto); color: #fff; }
+  .botao-menu { font-size: 22px; background: none; border: 0; color: #fff; width: 44px; height: 44px; cursor: pointer; border-radius: 12px; }
+  .fundo-menu { display: none; }
+  @media (min-width: 901px) { .menu-sub { position: absolute; } }
+  /* Janela estreita com o menu inteiro (com Pedidos são 7 entradas): aperta os espaços e esconde o nome, para o Sair não sair da tela (D50). */
+  @media (min-width: 901px) and (max-width: 1100px) { .barra { padding: 0 16px; gap: 8px; } .menu { gap: 6px; } #menu-itens { gap: 0; } #menu-itens .menu-grupo { padding: 9px 9px; } #usuario-nome { display: none; } }
+  /* A lista que abre embaixo do botão. */
+  .menu-sub { top: calc(100% + 8px); left: 0; min-width: 190px; background: #fff; padding: 8px; border-radius: 18px; box-shadow: 0 10px 34px rgba(16, 24, 40, .28); z-index: 5; }
+
+  /* ----- Área principal ----- */
+  .area-principal { max-width: 1440px; margin: 0 auto; padding: 0 32px 32px; }
+  .topo { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 22px 0 16px; }
+  .topo h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -.02em; flex: 1; }
+  .sem-menu .area-principal { max-width: 500px; padding-top: 24px; } /* tela de entrada: só a barra e o cartão */
+  .sem-menu .topo { display: none; }
+  .escolha + .barra-filtros { margin-top: 14px; }
+
+  @media (max-width: 900px) {
+    :root { --altura-barra: 62px; }
+    .barra { padding: 0 12px; gap: 8px; }
+    .marca { flex: 1; font-size: 16px; white-space: normal; line-height: 1.2; }
+    .botao-menu.visivel { display: inline-block !important; }
+    /* O menu vira uma gaveta à esquerda, com os grupos em cascata. */
+    .menu { position: fixed; top: 0; bottom: 0; left: 0; width: 270px; background: var(--barra); overflow-y: auto; z-index: 20; flex-direction: column;
+      align-items: stretch; gap: 0; padding: 14px 10px; visibility: hidden; transform: translateX(-100%); transition: transform .2s, visibility .2s; }
+    .menu.aberta { visibility: visible; transform: translateX(0); }
+    .fundo-menu.aberto { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: 15; }
+    #menu-itens { display: block; flex: 1; }
+    .menu .menu-grupo { width: 100%; text-align: left; padding: 12px 16px; border-radius: 14px; min-height: 46px; margin-bottom: 2px; }
+    .menu .seta { float: right; }
+    .menu .menu-sub { background: none; box-shadow: none; padding: 0 0 8px 12px; }
+    .menu .menu-item { color: var(--barra-texto); }
+    .menu .menu-item:hover, .menu .menu-item.ativo { background: var(--barra-ativo); color: #fff; }
+    .menu-pessoa { border-top: 1px solid var(--barra-linha); padding: 12px 8px 4px 16px; justify-content: space-between; }
+    .area-principal { padding: 0 14px 20px; }
+    .topo { padding: 16px 0 12px; }
+    .topo h1 { font-size: 22px; }
+  }
+
+  /* ----- Blocos comuns ----- */
+  h2 { font-size: 19px; font-weight: 600; margin: 0 0 12px; }
+  h3 { font-size: 16px; font-weight: 600; margin: 18px 0 8px; }
+  .cartao { background: #fff; border-radius: var(--raio); padding: 20px 22px; margin-bottom: 18px; }
+  .cartao > :first-child, .cartao > div:first-child > p:first-child { margin-top: 0; }
+  .grade { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  /* Faixa de números (D46): os quadros lado a lado, com uma linha fina entre eles. Cabem todos numa linha no computador;
+     no celular, dois por linha, e o último sozinho ocupa a linha inteira (D33). */
+  .quadros { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--barra); color: #fff; border-radius: var(--raio);
+    padding: 20px 0; margin-bottom: 18px; }
+  .quadros:empty { display: none; }
+  .quadro { padding: 0 20px; border-left: 1px solid var(--barra-linha); container-type: inline-size; }
+  .quadro:first-child { border-left: 0; }
+  @media (min-width: 901px) and (max-width: 1180px) { .quadro { padding: 0 13px; } }
+  .quadro.clicavel { cursor: pointer; }
+  .quadro.clicavel:hover .numero { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  .quadro.clicavel:focus-visible { outline-color: var(--destaque); border-radius: 8px; }
+  .quadro .titulo { font-size: 13.5px; font-weight: 600; color: var(--barra-texto); }
+  /* A letra diminui sozinha se o quadro for estreito: o valor sempre cabe inteiro (D29). */
+  .quadro .numero { font-size: clamp(17px, 15.5cqi, 27px); line-height: 1.25; font-weight: 600; letter-spacing: -.02em; margin: 5px 0 3px; white-space: nowrap; }
+  .quadro .legenda { font-size: 12.5px; color: var(--barra-texto); }
+  .quadro .legenda .selo { margin-right: 6px; padding: 1px 8px; font-size: 12px; }
+  .quadro .dupla { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-top: 1px; }
+  .quadro .dupla b { font-weight: 600; color: #fff; }
+  .quadro.texto .numero { font-size: clamp(16px, 11.5cqi, 21px); line-height: 34px; overflow: hidden; text-overflow: ellipsis; } .quadro.apagado .numero { color: var(--barra-texto); }
+  .quadro.vermelho .numero { color: #ffa49b; } .quadro.amarelo .numero { color: #ffcf66; } .quadro.verde .numero { color: #9fe3c4; }
+  .quadro .selo.vermelho { background: #6d2c37; color: #ffd3cd; } .quadro .selo.verde { background: #1d5b4b; color: #b2f2dc; } .quadro .selo.cinza { background: var(--barra-linha); color: #fff; }
+  .cartao .quadros { margin-bottom: 14px; }
+  /* "screen": a folha do PDF é estreita como um celular, mas usa o desenho do computador. */
+  @media screen and (max-width: 900px) {
+    .quadros { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; padding: 18px 0; }
+    .quadro { padding: 0 16px; }
+    .quadro:nth-child(odd) { border-left: 0; }
+    .quadro:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .quadro .numero { font-size: clamp(17px, 15.5cqi, 22px); } /* o que ocupa a linha inteira não fica maior que os outros */
+    .cartao { padding: 16px; margin-bottom: 14px; }
+    .quadros { margin-bottom: 14px; }
+  }
+
+  .campo { display: block; margin-bottom: 12px; }
+  .rotulo { display: block; font-size: 14px; color: var(--cinza); margin-bottom: 4px; }
+  input, select, textarea { width: 100%; padding: 10px 14px; font-size: 15px; border: 1px solid var(--borda-campo); border-radius: 14px; background: #fff; color: var(--texto); min-height: 44px; }
+  @media (pointer: coarse) { input, select, textarea { font-size: 16px; } } /* menor que isso, o iPhone aproxima a tela ao digitar */
+  textarea { min-height: 60px; }
+  .filtros { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 8px; }
+  /* Filtros dos relatórios numa linha, com o botão Gerar no fim (D29). */
+  .barra-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .barra-filtros .filtros { flex: 1 1 520px; margin-bottom: 0; grid-template-columns: repeat(auto-fit, minmax(144px, 1fr)); }
+  .barra-filtros > .botao.principal { width: auto; min-width: 100px; }
+  .filtros .campo { margin-bottom: 0; }
+  .filtros-estoque > :first-child { grid-column: 1 / -1; } /* Busca na largura toda (D33) */
+  .botao { padding: 10px 20px; font-size: 15px; font-weight: 600; border: 1px solid var(--borda-campo); border-radius: 22px; background: #fff; color: var(--azul-escuro); cursor: pointer; min-height: 44px; }
+  .botao:hover { border-color: var(--azul); }
+  .botao.principal, .botao.laranja { background: var(--destaque); border-color: var(--destaque); color: var(--destaque-texto); }
+  .botao.principal:hover, .botao.laranja:hover { background: #ff9d3f; }
+  .botao.principal { width: 100%; }
+  .cartao > .botao.principal { margin-bottom: 10px; } /* respiro entre "+ Cadastrar novo" e a busca */
+  .botao.perigo { border-color: #d9a29d; color: var(--vermelho-texto); }
+  .botao.pequeno { padding: 6px 14px; font-size: 14px; min-height: 36px; }
+  .botao:disabled { opacity: .6; }
+  .linha-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+  .escolha { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .botao-escolha { flex: 1 1 auto; padding: 10px 12px; border: 1px solid var(--borda-campo); border-radius: 22px; background: #fff; color: var(--texto); font-size: 15px; min-height: 44px; cursor: pointer; }
+  .botao-escolha.marcado { background: var(--barra); border-color: var(--barra); color: #fff; font-weight: 600; }
+  .aviso { margin: 0 0 14px; padding: 12px 18px; border-radius: 16px; font-size: 15px;
+    scroll-margin-top: calc(var(--altura-barra) + 10px); } /* ao rolar até o aviso, para abaixo da barra do topo, que é fixa */
+  .aviso.ok { background: var(--verde-fundo); color: var(--verde-texto); }
+  .aviso.erro { background: var(--vermelho-fundo); color: var(--vermelho-texto); }
+  .oculto { display: none !important; }
+  .recolhida:not(.aberta) { display: none; } /* tabela de meses longa (D27); no papel sai aberta */
+  .dica, .carregando { color: var(--cinza); font-size: 14px; }
+  .lista { list-style: none; margin: 0; padding: 0; }
+  .lista li { display: flex; gap: 10px; align-items: center; padding: 10px; border-bottom: 1px solid var(--borda); background: #fff; }
+  .lista li:last-child { border-bottom: 0; }
+  .lista li.clicavel, tr.clicavel { cursor: pointer; }
+  tr.clicavel:hover, .lista li.clicavel:hover { background: var(--claro); }
+  .lista .principal-texto { flex: 1; min-width: 0; }
+  .lista .secundario, .secundario { color: var(--cinza); font-size: 13px; }
+  .foto { width: 44px; height: 44px; object-fit: cover; border-radius: 12px; background: var(--borda); flex: none; }
+  .selo { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  strong + .selo { margin-left: 8px; }
+  .selo.vermelho { background: var(--vermelho-fundo); color: var(--vermelho-texto); }
+  .selo.amarelo { background: var(--amarelo-fundo); color: var(--amarelo-texto); }
+  .selo.azul { background: #dce8f8; color: #1d4b8a; }
+  .selo.cinza { background: var(--borda); color: #3f4f69; }
+  .selo.verde { background: var(--verde-fundo); color: var(--verde-texto); }
+  .selo.simulado { background: #ebe3f8; color: #56379a; }
+  .inativo { opacity: .55; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--borda); text-align: left; vertical-align: top; }
+  /* Cabeçalho escuro, como o menu (D29). No papel volta a ser claro (regra de impressão abaixo). */
+  th { color: #fff; background: var(--barra); font-weight: 600; font-size: 13px; }
+  th:first-child { border-radius: 12px 0 0 12px; } th:last-child { border-radius: 0 12px 12px 0; }
+  th:not(:last-child) { box-shadow: 1px 0 0 var(--barra); } /* cobre a emenda clara entre as colunas */
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  th.num { white-space: normal; } /* "Estoque total" pode ir em duas linhas: a tabela cabe sem rolar (D29) */
+  .tabela-rolavel { overflow-x: auto; }
+  .mini-form { border: 1px solid var(--borda-campo); border-radius: 18px; padding: 16px; margin: 8px 0 14px; background: var(--claro); }
+  .resumo-saldo { font-size: 17px; font-weight: bold; }
+  .saldo-caixa { background: var(--claro); border-radius: 16px; padding: 12px 16px; margin: 4px 0 12px; }
+  .conta-detalhada { margin: 14px 0; }
+  .conta-detalhada summary { cursor: pointer; color: var(--azul); padding: 8px 0; }
+  .conta { font-family: "Courier New", monospace; font-size: 14px; background: var(--claro); padding: 14px; border-radius: 16px; white-space: pre-wrap; }
+  .alerta { background: var(--amarelo-fundo); color: var(--amarelo-texto); padding: 10px 16px; border-radius: 14px; margin: 8px 0; }
+  /* Gráficos (D45): desenhados em SVG por Graficos.html. A altura vem do desenho. */
+  .grafico { width: 100%; min-height: 120px; }
+  .grafico svg { display: block; max-width: 100%; height: auto; }
+  .grafico text { font-family: inherit; font-size: 12px; fill: var(--texto); pointer-events: none; }
+  .grafico text.eixo { fill: var(--cinza); font-size: 11.5px; }
+  .grafico text.total { font-weight: bold; }
+  .grafico text.centro { font-weight: bold; font-size: 20px; }
+  .grafico text.no-pedaco { font-size: 11px; }
+  .grafico text.clicavel { pointer-events: auto; }
+  .grafico .grade { stroke: var(--borda); stroke-width: 1; }
+  .grafico polyline, .grafico polygon, .grafico circle { pointer-events: none; }
+  .grafico .faixa { fill: transparent; }
+  .grafico .faixa:hover { fill: rgba(47, 109, 181, .07); }
+  .grafico .fatia { stroke: #fff; stroke-width: 3; }
+  .grafico .fatia:hover, .grafico .pedaco:hover { opacity: .85; }
+  .legenda-grafico { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--cinza); margin: 2px 0 10px; }
+  .ponto-cor { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .dica-grafico { position: fixed; z-index: 40; pointer-events: none; background: #14233c; color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px;
+    box-shadow: 0 6px 20px rgba(16, 24, 40, .3); min-width: 120px; }
+  .dica-grafico div { display: flex; align-items: center; white-space: nowrap; }
+  .dica-grafico b { margin-left: auto; padding-left: 16px; }
+  /* Cartões do Início e dos relatórios (D47): um maior e um menor por linha no computador; um embaixo do outro até 900 px. */
+  .painel { display: grid; gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 18px; }
+  .painel > .maior { grid-column: span 2; }
+  .painel > div > .cartao { height: 100%; margin-bottom: 0; }
+  @media screen and (max-width: 900px) { .painel { gap: 14px; grid-template-columns: minmax(0, 1fr); } .painel > .maior { grid-column: auto; } }
+  .grafico.rosca { min-height: 0; margin: 6px 0 14px; }
+  .grafico.rosca svg { margin: 0 auto; }
+  .lista-rosca > div { display: flex; align-items: center; padding: 5px 4px; font-size: 14px; border-radius: 10px; cursor: pointer; }
+  .lista-rosca span { flex: 1; }
+  .lista-rosca b { font-weight: 600; }
+  .lista-rosca em { font-style: normal; color: var(--cinza); width: 46px; text-align: right; }
+  .lista-acabam > div { display: flex; align-items: center; gap: 10px; padding: 7px 4px; font-size: 14px; border-radius: 10px; cursor: pointer; }
+  .lista-acabam > div > span { flex: 1; min-width: 0; }
+  .lista-acabam .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lista-acabam small { color: var(--cinza); font-size: 12.5px; }
+  .lista-rosca, .lista-acabam { margin: 0 -4px; } /* o texto alinhado com o título; o fundo ao passar o mouse sobra dos lados */
+  .cartao > h3 + .secundario { margin-top: -2px; }
+  .lista-rosca > div:hover, .lista-acabam > div:hover { background: var(--claro); }
+  /* Barras em HTML: nome e valor em cima, barra embaixo (D47). */
+  .barras-html { display: grid; gap: 6px; }
+  .barra-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 3px; font-size: 14px; padding: 4px 2px; border-radius: 10px; }
+  .barra-linha:hover { background: var(--claro); }
+  .barra-trilho { grid-column: 1 / -1; grid-row: 2; height: 10px; background: var(--borda); border-radius: 5px; }
+  .barra-trilho i { display: block; height: 100%; background: var(--azul); border-radius: 5px; }
+  .barra-valor { grid-column: 2; grid-row: 1; white-space: nowrap; text-align: right; }
+  /* Busca do Início, ao lado do título (D47). Os resultados abrem por cima da tela, sem empurrar nada. */
+  .topo-direita { display: flex; gap: 10px; align-items: center; }
+  .topo-direita:empty { display: none; }
+  .busca-rapida { position: relative; width: 360px; }
+  .busca-rapida input { border-color: transparent; border-radius: 22px; padding: 10px 20px; }
+  .busca-resultados { position: absolute; z-index: 10; top: calc(100% + 8px); right: 0; width: min(460px, 100%); min-width: 100%; max-height: 60vh; overflow: auto;
+    background: #fff; border-radius: 18px; padding: 8px; box-shadow: 0 10px 34px rgba(16, 24, 40, .28); }
+  .busca-resultados:empty { display: none; }
+  /* No celular, os resultados usam a largura toda da tela, e não só a do campo. */
+  @media (max-width: 900px) { .topo-direita { flex: 1 1 100%; position: relative; } .busca-rapida { flex: 1; width: auto; position: static; } .topo-direita .botao { padding: 10px 14px; } }
+  .passo { font-size: 13px; color: var(--cinza); text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 6px; }
+
+  /* ----- Computador (D22) ----- */
+  /* Registros: item à esquerda, formulário à direita. Abaixo de 1100 px, um embaixo do outro. */
+  .so-largo { display: none; }
+  @media (min-width: 1100px) {
+    .registro-colunas { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
+    .so-largo { display: block; margin-top: 34px; }
+  }
+  /* Histórico (D49): escolha e filtros no topo, um dia por linha, e as ações do dia. */
+  .topo-historico { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .topo-historico .escolha { margin: 0; }
+  .topo-historico .botao-escolha { flex: 0 0 auto; padding: 8px 18px; min-height: 40px; }
+  .botao-filtros { background: none; border: 0; border-radius: 12px; padding: 8px 10px; min-height: 40px; font-size: 14px; font-weight: 600; color: var(--azul-escuro); cursor: pointer; }
+  .botao-filtros:hover { background: #fff; }
+  .cartao.dias { padding: 8px 14px; }
+  .dia + .dia { border-top: 1px solid var(--borda); }
+  .dia summary { display: flex; align-items: baseline; gap: 10px; padding: 14px 8px; border-radius: 12px; cursor: pointer; list-style: none; }
+  .dia summary::-webkit-details-marker { display: none; }
+  .dia summary:hover { background: var(--claro); }
+  .dia summary strong { font-size: 16px; font-weight: 600; min-width: 78px; }
+  .dia summary .seta { color: var(--cinza); transition: transform .15s; }
+  .dia[open] summary .seta { transform: rotate(90deg); }
+  .resumo-do-dia { margin-left: auto; text-align: right; }
+  .acoes-do-dia { padding: 0 8px 10px 26px; }
+  .linha-historico { display: grid; grid-template-columns: 46px 86px minmax(0, 1fr) 120px 100px; gap: 12px; align-items: center; padding: 9px 6px; border-top: 1px solid var(--borda); font-size: 14px; cursor: pointer; }
+  .linha-historico:hover { background: var(--claro); }
+  .linha-historico strong { font-weight: 600; }
+  .linha-historico .selo { justify-self: start; font-size: 12px; }
+  .linha-historico .hora, .linha-historico .quem { color: var(--cinza); }
+  .linha-historico .valor { text-align: right; white-space: nowrap; }
+  @media (max-width: 900px) {
+    .topo-historico .botao-escolha { padding: 8px 14px; }
+    .cartao.dias { padding: 6px 10px; }
+    .dia summary { flex-wrap: wrap; gap: 2px 8px; }
+    .dia summary strong { min-width: 0; }
+    .acoes-do-dia { padding: 0 2px 8px; }
+    .linha-historico { grid-template-columns: auto auto minmax(0, 1fr); gap: 3px 10px; }
+    .linha-historico .hora { grid-area: 1 / 1; } .linha-historico .selo { grid-area: 1 / 2; } .linha-historico .valor { grid-area: 1 / 3; }
+    .linha-historico .oque { grid-area: 2 / 1 / 3 / 4; } .linha-historico .quem { grid-area: 3 / 1 / 4 / 4; font-size: 13px; }
+  }
+  /* Lista de usuários (D48): nome, situação e botões. No celular, um embaixo do outro. */
+  .linha-usuario { display: grid; grid-template-columns: minmax(0, 1fr) 140px 390px; gap: 8px 14px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--borda); }
+  .linha-usuario .linha-botoes { margin: 0; justify-content: flex-end; }
+  @media (max-width: 900px) { .linha-usuario { grid-template-columns: minmax(0, 1fr) auto; } .linha-usuario .linha-botoes { grid-column: 1 / -1; justify-content: flex-start; } }
+  /* Item marcado pelas setas do teclado no seletor de item. */
+  .lista li.destacado { background: var(--fundo); box-shadow: inset 3px 0 0 var(--azul); }
+  @media (pointer: coarse) { .lista li.destacado { background: #fff; box-shadow: none; } }
+  /* Relatórios: tabelas curtas lado a lado, sempre em 2 colunas (D36): com 3, sobrava um buraco à direita nas telas largas. */
+  .grade-relatorio { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; }
+  @media (min-width: 760px) { .grade-relatorio { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* Quantidade e, ao lado, a % em cinza, alinhada na coluna (D36). */
+  .pct { display: inline-block; min-width: 40px; color: var(--cinza); font-size: 12px; }
+  .grade-relatorio .cartao { margin-bottom: 0; }
+  .grade-relatorio > .largo { grid-column: 1 / -1; } /* tabela longa ou cartão curto sozinho (D33) */
+  /* Título do relatório com o botão de PDF ao lado (D33). */
+  .titulo-relatorio { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .titulo-relatorio h2 { margin: 0; }
+  .topo-relatorio { margin: 0 4px 14px; }
+  .topo-relatorio p { margin: 0 0 4px; }
+  .topo-relatorio .alerta { margin: 8px 0; }
+  /* Estoque: a tabela rola dentro do cartão e o cabeçalho fica fixo. */
+  @media (min-width: 701px) {
+    .tabela-fixa { max-height: max(320px, calc(100vh - 230px)); overflow: auto; }
+    .tabela-fixa th { position: sticky; top: 0; z-index: 1; }
+  }
+
+  /* Janela por cima da tela, com a lista de registros e a ficha (D25). */
+  dialog.janela { border: 0; border-radius: var(--raio); color: var(--texto); padding: 0; overflow: hidden; width: min(900px, 94vw); max-height: 88vh; box-shadow: 0 10px 40px rgba(16, 24, 40, .35); }
+  dialog.janela::backdrop { background: rgba(16, 24, 40, .45); }
+  .janela-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--borda); background: #fff; }
+  .janela-topo h2 { flex: 1; margin: 0; font-size: 18px; }
+  .janela-corpo { padding: 14px 20px 20px; overflow: auto; max-height: calc(88vh - 66px); }
+  tr.clicavel:focus-visible { outline: 3px solid var(--azul); outline-offset: -3px; }
+  .ficha { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 0 14px; font-size: 15px; }
+  .ficha dt { color: var(--cinza); }
+  .ficha dd { margin: 0; overflow-wrap: anywhere; }
+  @media (max-width: 600px) { .ficha { grid-template-columns: minmax(0, 1fr); gap: 0; } .ficha dd { margin-bottom: 8px; } }
+  .grafico-clicavel svg { cursor: pointer; }
+  /* Só no papel (D25): cabeçalho do relatório e "Como ler". */
+  .ao-imprimir { display: none; }
+  .cabecalho-impressao { font-size: 13px; margin-bottom: 10px; border-bottom: 2px solid #1f2933; padding-bottom: 6px; }
+  .marca-impressao { font-size: 18px; font-weight: bold; }
+
+  /* Lista do estoque: tabela no notebook, cartões no celular (seção 7). */
+  .so-celular { display: none; }
+  @media (max-width: 700px) {
+    .so-notebook { display: none !important; }
+    .so-celular { display: block; }
+  }
+  .cartao-item { border: 1px solid var(--borda); border-radius: 16px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+  .cartao-item .linha { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; font-size: 14px; margin-top: 4px; }
+
+  /* Impressão: só o conteúdo. A lista de compras imprime só o documento dela. */
+  .so-impressao { display: none; }
+  @media print {
+    .barra, .topo, .aviso, .nao-imprimir { display: none !important; }
+    .area-principal { max-width: none; padding: 0; }
+    body { background: #fff; }
+    .cartao, .quadros { border: 1px solid #ccc; border-radius: 10px; break-inside: avoid; }
+    /* A faixa de números sai em fundo branco: não gasta tinta e lê melhor. */
+    .quadros { background: none; padding: 12px 0; }
+    .quadro { border-left-color: #ccc; padding: 0 12px; }
+    .quadro.texto .numero { white-space: normal; overflow: visible; font-size: 15px; line-height: 1.2; }
+    .quadro .numero, .quadro .titulo, .quadro .legenda, .quadro .legenda b, .quadro .selo { color: var(--texto) !important; }
+    .quadro .selo { background: none !important; padding: 0 !important; }
+    .tabela-fixa { max-height: none; overflow: visible; }
+    th { background: none !important; color: var(--texto) !important; border-bottom: 2px solid #999; box-shadow: none !important; }
+    /* Relatórios no papel (D25): o que só serve no papel aparece; tudo em uma coluna, sem cortar. */
+    .ao-imprimir { display: block !important; }
+    .recolhida { display: block !important; }
+    .grade-relatorio { grid-template-columns: minmax(0, 1fr) !important; }
+    /* Mais compacto: menos folhas e menos espaço em branco. */
+    .painel { gap: 12px; margin-bottom: 12px; break-inside: avoid; }
+    .cartao { padding: 12px 14px; margin-bottom: 12px; }
+    td, th { padding-top: 5px; padding-bottom: 5px; }
+    .barras-html { gap: 1px; } .barra-linha { font-size: 12px; padding: 2px; } .barra-trilho { height: 7px; }
+    .lista-rosca > div { padding: 2px 4px; font-size: 12.5px; }
+    .barra-trilho, .barra-trilho i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .tabela-rolavel { overflow: visible; }
+    .grafico, .grade-relatorio .cartao, table tr { break-inside: avoid; }
+    dialog.janela { display: none !important; }
+    body.imprimindo-lista main > * { display: none !important; }
+    body.imprimindo-lista .so-impressao { display: block !important; }
+  }
+</style>

@@ -1,0 +1,1037 @@
+<script>
+/**
+ * App.html
+ * Parte comum da tela: conversa com o servidor, guarda a sessão no aparelho, menu,
+ * troca de tela e funções de ajuda para montar a página.
+ */
+var App = {
+  token: null,
+  usuario: null,
+  telas: {},        // cada Tela*.html se registra aqui
+  telaAtual: null,
+  visita: null,     // tela aberta agora: {nome, parametros} (D39)
+  visitadas: [],    // telas de antes, para o botão Voltar
+  passos: [],       // o que foi aberto dentro da tela atual e o Voltar fecha antes de sair dela (D42)
+  dados: null,      // cadastros carregados (itens com saldo, máquinas, config...)
+  salvos: 0,        // quantas vezes algo foi salvo: denuncia uma resposta pedida antes disso (D44)
+  buscandoPorTras: false,
+  painelDoAno: null // números do ano do Início: {dados, recebido_em, salvos} (D43)
+};
+
+var CHAVE_TOKEN = 'estoque_usinagem_token';
+// Idade dos dados carregados (seção 12, D44): até 1 minuto, servem como estão; até 10, a tela abre na hora e
+// busca os novos por trás; mais que isso, espera os novos.
+var IDADE_DADOS_NOVOS_MS = 60 * 1000;
+var IDADE_MAXIMA_DADOS_MS = 10 * 60 * 1000;
+
+/* ---------- Conversa com o servidor ---------- */
+
+/** Chama uma função do servidor sem sessão (só pedirCodigo e entrar). Devolve uma Promise. */
+function chamarSemSessao(nomeFuncao) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  var inicio = Date.now();
+  return new Promise(function (resolver, rejeitar) {
+    var execucao = google.script.run
+      .withSuccessHandler(function (r) {
+        // Medição simples: aparece no console do navegador (seção 12).
+        if (window.console) console.log('[tempo] ' + nomeFuncao + ': ' + (Date.now() - inicio) + ' ms');
+        resolver(r);
+      })
+      .withFailureHandler(function (erro) { rejeitar(new Error(limparErro(erro))); });
+    execucao[nomeFuncao].apply(execucao, args);
+  });
+}
+
+/** Chama uma função do servidor passando a sessão. Se a sessão acabou, volta para a tela de entrada. */
+function chamar(nomeFuncao) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return chamarSemSessao.apply(null, [nomeFuncao, App.token].concat(args)).catch(function (erro) {
+    if (/^SESSAO/.test(erro.message)) {
+      apagarToken();
+      mostrarTela('login');
+      erro = new Error(erro.message.replace(/^SESSAO:\s*/, ''));
+    }
+    throw erro;
+  });
+}
+
+function limparErro(erro) {
+  var texto = (erro && erro.message) ? erro.message : String(erro);
+  texto = texto.replace(/^(Exception|Error|Erro):\s*/i, '');
+  if (/NetworkError|network|conex/i.test(texto) && !/SESSAO/.test(texto)) {
+    return 'Sem conexão com o servidor. Confira a internet e tente de novo.';
+  }
+  return texto;
+}
+
+/* ---------- Sessão no aparelho ---------- */
+
+function lerToken() {
+  try { return window.localStorage.getItem(CHAVE_TOKEN); } catch (e) { return App.token; }
+}
+function guardarToken(token) {
+  App.token = token;
+  try { window.localStorage.setItem(CHAVE_TOKEN, token); } catch (e) { /* aparelho sem armazenamento */ }
+}
+function apagarToken() {
+  App.token = null;
+  App.usuario = null;
+  App.dados = null;
+  try { window.localStorage.removeItem(CHAVE_TOKEN); } catch (e) { /* nada */ }
+}
+
+/** Guarda uma preferência pequena no aparelho (último local, turno, lista de compras). */
+function lembrar(chave, valor) {
+  try { window.localStorage.setItem('estoque_usinagem_' + chave, JSON.stringify(valor)); } catch (e) { /* nada */ }
+}
+function lembrado(chave, padrao) {
+  try {
+    var v = window.localStorage.getItem('estoque_usinagem_' + chave);
+    return v === null ? padrao : JSON.parse(v);
+  } catch (e) { return padrao; }
+}
+
+/* ---------- Menu (seção 7, D46) ---------- */
+
+/**
+ * Estrutura do menu. Cada item abre uma tela com parâmetros.
+ * "titulo" é o nome no alto da tela, quando é diferente do texto do menu.
+ * "compras: true" só aparece com as compras ligadas nas Configurações (D18).
+ */
+var MENU = [
+  { texto: 'Início', titulo: 'Visão geral', tela: 'inicio' },
+  { texto: 'Registros', grupo: [
+    { texto: 'Entrada', tela: 'registrar', parametros: { tipo: 'ENTRADA' } },
+    { texto: 'Em uso', tela: 'registrar', parametros: { tipo: 'EM_USO' } },
+    { texto: 'Baixa', tela: 'registrar', parametros: { tipo: 'BAIXA' } },
+    { texto: 'Transferência', tela: 'registrar', parametros: { tipo: 'TRANSFERENCIA' } },
+    { texto: 'Ajuste', tela: 'registrar', parametros: { tipo: 'AJUSTE' } }
+  ] },
+  { texto: 'Estoque', tela: 'estoque' },
+  { texto: 'Pedidos', compras: true, grupo: [
+    { texto: 'Lista de compras', tela: 'pedidos', parametros: { aba: 'lista' } },
+    { texto: 'Controle de pedidos', tela: 'pedidos', parametros: { aba: 'controle' } }
+  ] },
+  { texto: 'Relatórios', grupo: [
+    { texto: 'Ferramentas e insumos', tela: 'relatorios', parametros: { aba: 'ferramentas' } },
+    { texto: 'Máquinas', tela: 'relatorios', parametros: { aba: 'maquinas' } },
+    { texto: 'Comparar anos', tela: 'relatorios', parametros: { aba: 'anos' } } // D28
+  ] },
+  { texto: 'Histórico', tela: 'historico' }, // todas as ações, quem fez e quando (D49, D50)
+  { texto: 'Cadastros', grupo: [
+    { texto: 'Itens', tela: 'cadastros', parametros: { tabela: 'itens' } },
+    { texto: 'Máquinas e uso comum', tela: 'cadastros', parametros: { tabela: 'maquinas' } },
+    { texto: 'Categorias', tela: 'cadastros', parametros: { tabela: 'categorias' } },
+    { texto: 'Usuários', tela: 'cadastros', parametros: { tabela: 'usuarios' } },
+    { texto: 'Configurações', tela: 'cadastros', parametros: { tabela: 'configuracoes' } }
+  ] }
+];
+
+/** Chave que identifica uma tela com seus parâmetros, para marcar o item ativo do menu. */
+function chaveDaTela(tela, parametros) {
+  parametros = parametros || {};
+  // A Sugestão de compra de um item abre pela Lista de compras (D30).
+  if (tela === 'relatorios' && parametros.itemId) return 'pedidos:lista';
+  // Relatórios sem aba abre Ferramentas e insumos (D30).
+  if (tela === 'relatorios' && !parametros.aba) return 'relatorios:ferramentas';
+  return tela + ':' + (parametros.tipo || parametros.tabela || parametros.aba || '');
+}
+
+/** D18: lista de compras, pedidos e sugestão só com "usar_compras" = sim. */
+function comprasLigadas() {
+  return !!(App.dados && App.dados.config && String(App.dados.config.usar_compras).toLowerCase() === 'sim');
+}
+
+/** Telas do bloco de compras não abrem com as compras desligadas (o Início abre no lugar). */
+function telaPermitida(nome, parametros) {
+  if (comprasLigadas()) return true;
+  parametros = parametros || {};
+  if (nome === 'pedidos') return false;
+  if (nome === 'relatorios' && parametros.itemId) return false; // Sugestão de compra de um item
+  return true;
+}
+
+function desenharMenu() {
+  var area = document.getElementById('menu-itens');
+  area.innerHTML = '';
+  var ligadas = comprasLigadas();
+  App.menuComCompras = ligadas;
+  MENU.forEach(function (entrada) {
+    if (entrada.compras && !ligadas) return;
+    area.appendChild(entrada.grupo ? grupoDoMenu(entrada.texto, entrada.grupo, 'menu-grupo') : botaoDoMenu(entrada, 'menu-grupo'));
+  });
+}
+
+/** Um grupo: o botão e a lista que ele abre. */
+function grupoDoMenu(texto, itens, classe) {
+  var botao = el('button', { type: 'button', class: classe, 'aria-expanded': 'false' }, [texto, el('span', { class: 'seta', 'aria-hidden': 'true' }, '›')]);
+  botao.addEventListener('click', function () { alternarLista(botao); });
+  return el('div', { class: 'menu-caixa' }, [botao, el('div', { class: 'menu-sub' }, itens.map(function (i) { return botaoDoMenu(i, 'menu-item'); }))]);
+}
+
+function botaoDoMenu(item, classe) {
+  return el('button', {
+    type: 'button', class: classe, 'data-chave': chaveDaTela(item.tela, item.parametros), 'data-titulo': item.titulo || item.texto,
+    onclick: function () { mostrarTela(item.tela, Object.assign({}, item.parametros || {})); }
+  }, item.texto);
+}
+
+/** Abre ou fecha a lista de um botão do menu. Só uma fica aberta por vez. */
+function alternarLista(botao) {
+  var abrir = botao.getAttribute('aria-expanded') !== 'true';
+  fecharListas();
+  botao.setAttribute('aria-expanded', String(abrir));
+}
+
+/** Fecha as listas do menu. Devolve o botão da que estava aberta, ou null. */
+function fecharListas() {
+  var aberto = document.querySelector('.barra [aria-expanded="true"]');
+  if (aberto) aberto.setAttribute('aria-expanded', 'false');
+  return aberto;
+}
+
+/** Clique fora fecha a lista; Esc também, e o cursor volta para o botão dela. */
+function ligarFechamentoDasListas() {
+  document.addEventListener('click', function (e) { if (!e.target.closest('.menu-caixa')) fecharListas(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var aberto = fecharListas();
+    if (aberto) aberto.focus();
+  });
+}
+
+/** Marca o item e o grupo da tela atual. Devolve o título da tela. */
+function marcarMenu(tela, parametros) {
+  var chave = chaveDaTela(tela, parametros);
+  var titulo = 'Estoque Usinagem';
+  var todos = document.querySelectorAll('#menu-itens .ativo');
+  Array.prototype.forEach.call(todos, function (b) { b.classList.remove('ativo'); });
+  Array.prototype.forEach.call(document.querySelectorAll('#menu-itens [data-chave]'), function (b) {
+    if (b.getAttribute('data-chave') !== chave) return;
+    titulo = b.getAttribute('data-titulo');
+    b.classList.add('ativo');
+    var caixa = b.closest('.menu-caixa');
+    if (caixa) caixa.firstChild.classList.add('ativo');
+  });
+  return titulo;
+}
+
+/** No celular, o menu abre já com o grupo da tela atual aberto: a cascata mostra onde você está. */
+function abrirMenuCelular(abrir) {
+  fecharListas();
+  var grupo = abrir ? document.querySelector('#menu-itens .menu-grupo.ativo[aria-expanded]') : null;
+  if (grupo) grupo.setAttribute('aria-expanded', 'true');
+  document.getElementById('menu').classList.toggle('aberta', abrir);
+  document.getElementById('fundo-menu').classList.toggle('aberto', abrir);
+}
+
+/* ---------- Telas ---------- */
+
+function registrarTela(nome, tela) { App.telas[nome] = tela; }
+
+function mostrarTela(nome, parametros, voltando) {
+  if (!telaPermitida(nome, parametros)) { nome = 'inicio'; parametros = {}; }
+  var tela = App.telas[nome] || App.telas.inicio;
+  var area = document.getElementById('conteudo');
+  var logado = nome !== 'login' && !!App.token;
+  area.innerHTML = '';
+  document.getElementById('topo-direita').innerHTML = ''; // a busca do Início
+  App.telaAtual = nome;
+  App.passos = [];
+  registrarVisita(nome, parametros || {}, voltando);
+  document.getElementById('botao-voltar').classList.toggle('oculto', !logado || nome === 'inicio');
+  document.getElementById('menu').classList.toggle('oculto', !logado);
+  document.getElementById('botao-menu').classList.toggle('visivel', logado);
+  document.body.classList.toggle('sem-menu', !logado);
+  abrirMenuCelular(false);
+  esconderDica(); // o valor de um gráfico que estava sob o mouse (Graficos.html)
+  document.getElementById('titulo-tela').textContent = logado ? marcarMenu(nome, parametros) : 'Estoque Usinagem';
+  esconderAviso();
+  tela.abrir(area, parametros || {});
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Botão Voltar (D39) ---------- */
+
+var MAXIMO_DE_VISITADAS = 30;
+
+/** Guarda a tela que ficou para trás. O Início e a entrada recomeçam a fila; abrir a mesma tela não conta. */
+function registrarVisita(nome, parametros, voltando) {
+  var nova = { nome: nome, parametros: parametros };
+  if (nome === 'inicio' || nome === 'login') {
+    App.visitadas = [];
+  } else if (!voltando && App.visita && JSON.stringify(App.visita) !== JSON.stringify(nova)) {
+    App.visitadas.push(App.visita);
+    if (App.visitadas.length > MAXIMO_DE_VISITADAS) App.visitadas.shift();
+  }
+  App.visita = nome === 'login' ? null : nova;
+}
+
+/**
+ * Anota algo que abriu dentro da tela (formulário, item escolhido...), para o Voltar fechar antes de sair dela (D42).
+ * elemento = o que apareceu; fechar = função que volta ao que era. Não precisa avisar quando fecha por outro botão:
+ * o Voltar ignora o que já não está visível.
+ */
+function abrirPasso(elemento, fechar) { App.passos.push({ elemento: elemento, fechar: fechar }); }
+
+/** O último passo que ainda está aberto na tela, ou null. */
+function ultimoPassoAberto() {
+  while (App.passos.length) {
+    var passo = App.passos.pop();
+    if (passo.elemento.offsetParent) return passo; // offsetParent vazio = saiu da página ou está escondido
+  }
+  return null;
+}
+
+/** Fecha o que estiver aberto dentro da tela (D42); sem nada, abre a tela anterior; sem nenhuma, o Início. */
+function voltarTela() {
+  var passo = ultimoPassoAberto();
+  if (passo) {
+    esconderAviso();
+    passo.fechar();
+    return;
+  }
+  var anterior = App.visitadas.pop() || { nome: 'inicio', parametros: {} };
+  mostrarTela(anterior.nome, anterior.parametros, true);
+}
+
+/* ---------- Ajudas para montar a página ---------- */
+
+/**
+ * Cria um elemento. Exemplo: el('button', {class: 'botao', onclick: fn}, 'Salvar')
+ * O texto é sempre tratado como texto (nunca como HTML), o que evita injeção de código.
+ */
+function el(tag, atributos, filhos) {
+  var elemento = document.createElement(tag);
+  atributos = atributos || {};
+  Object.keys(atributos).forEach(function (chave) {
+    var valor = atributos[chave];
+    if (valor === null || valor === undefined || valor === false) return;
+    if (chave.indexOf('on') === 0 && typeof valor === 'function') {
+      elemento.addEventListener(chave.substring(2), valor);
+    } else if (chave === 'class') {
+      elemento.className = valor;
+    } else if (chave === 'value') {
+      elemento.value = valor;
+    } else if (chave === 'checked') {
+      elemento.checked = !!valor;
+    } else {
+      elemento.setAttribute(chave, valor === true ? '' : valor);
+    }
+  });
+  acrescentar(elemento, filhos);
+  return elemento;
+}
+
+function acrescentar(elemento, filhos) {
+  if (filhos === null || filhos === undefined || filhos === false) return;
+  if (!Array.isArray(filhos)) filhos = [filhos];
+  filhos.forEach(function (f) {
+    if (f === null || f === undefined || f === false) return;
+    if (Array.isArray(f)) { acrescentar(elemento, f); return; }
+    elemento.appendChild(typeof f === 'object' ? f : document.createTextNode(String(f)));
+  });
+}
+
+/** Campo com rótulo. */
+function campo(rotulo, entrada, dica) {
+  // <label> só para um campo simples; um grupo de botões dentro de <label> repassaria o toque para o primeiro botão.
+  var simples = /^(INPUT|SELECT|TEXTAREA)$/.test(entrada.tagName);
+  return el(simples ? 'label' : 'div', { class: 'campo' }, [el('span', { class: 'rotulo' }, rotulo), entrada,
+    dica ? el('span', { class: 'dica' }, dica) : null]);
+}
+
+/** Lista de opções para <select>. opcoes: [{valor, texto}] */
+function seletor(opcoes, valorAtual, atributos) {
+  var s = el('select', atributos || {});
+  opcoes.forEach(function (o) {
+    var op = el('option', { value: o.valor }, o.texto);
+    if (String(o.valor) === String(valorAtual)) op.selected = true;
+    s.appendChild(op);
+  });
+  return s;
+}
+
+/** Grupo de botões de escolha (por exemplo, turno dia ou noite). Devolve {elemento, valor(), definir()}. */
+function botoesEscolha(opcoes, valorInicial, aoMudar) {
+  var atual = valorInicial;
+  var caixa = el('div', { class: 'escolha' });
+  function desenhar() {
+    caixa.innerHTML = '';
+    opcoes.forEach(function (o) {
+      caixa.appendChild(el('button', {
+        type: 'button',
+        class: 'botao-escolha' + (String(o.valor) === String(atual) ? ' marcado' : ''),
+        onclick: function () { atual = o.valor; desenhar(); if (aoMudar) aoMudar(atual); }
+      }, o.texto));
+    });
+  }
+  desenhar();
+  return { elemento: caixa, valor: function () { return atual; }, definir: function (v) { atual = v; desenhar(); } };
+}
+
+/** Mensagem no topo da tela. tipo: 'ok' ou 'erro'. */
+function mostrarAviso(texto, tipo) {
+  var aviso = document.getElementById('aviso');
+  aviso.textContent = texto;
+  aviso.className = 'aviso ' + (tipo || 'ok');
+  aviso.scrollIntoView({ block: 'nearest' });
+}
+function esconderAviso() { document.getElementById('aviso').className = 'aviso oculto'; }
+
+/**
+ * Desativa o botão durante a gravação (evita toque duplo) e mostra o resultado.
+ * acao: função que devolve uma Promise.
+ */
+function gravarComBotao(botao, acao, textoEnquanto) {
+  if (botao.disabled) return Promise.resolve();
+  var textoOriginal = botao.textContent;
+  botao.disabled = true;
+  botao.textContent = textoEnquanto || 'Salvando...';
+  esconderAviso();
+  return acao().then(function (resposta) {
+    return resposta;
+  }, function (erro) {
+    mostrarAviso(erro.message, 'erro');
+  }).then(function (resposta) {
+    botao.disabled = false;
+    botao.textContent = textoOriginal;
+    return resposta;
+  });
+}
+
+/** Identificador único de cada gravação (regra 7: toque duplo não grava duas vezes). */
+function novoIdRequisicao() {
+  return Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 10);
+}
+
+function carregando(area, texto) {
+  area.innerHTML = '';
+  area.appendChild(el('p', { class: 'carregando' }, texto || 'Carregando...'));
+}
+
+function hojeTexto() {
+  var d = new Date();
+  var m = d.getMonth() + 1, dia = d.getDate();
+  return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dia < 10 ? '0' : '') + dia;
+}
+
+/** "2026-12-16 14:30" -> "16/12/2026 14:30" */
+function dataBR(texto) {
+  if (!texto) return '';
+  var partes = String(texto).split(' ');
+  var d = partes[0].split('-');
+  if (d.length !== 3) return String(texto);
+  return d[2] + '/' + d[1] + '/' + d[0] + (partes[1] ? ' ' + partes[1] : '');
+}
+
+/** 1234.5 -> "R$ 1.234,50" */
+/** Inteiro com separador de milhar: 7506 -> "7.506" (D29). Números com casas decimais ficam como estão. */
+function numeroBR(valor) {
+  var n = Number(valor);
+  if (valor === '' || valor === null || valor === undefined || isNaN(n)) return valor === undefined || valor === null ? '' : String(valor);
+  if (Math.round(n) !== n) return String(n).replace('.', ',');
+  return (n < 0 ? '-' : '') + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function dinheiro(valor) {
+  var n = Math.round((Number(valor) || 0) * 100) / 100;
+  var partes = n.toFixed(2).split('.');
+  return 'R$ ' + partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + partes[1];
+}
+
+/** 1234.5 -> "R$ 1.235", para os números grandes dos quadros (D47). O valor exato vai na dica do quadro. */
+function dinheiroInteiro(valor) { return 'R$ ' + numeroBR(Math.round(Number(valor) || 0)); }
+
+/** 12.5 -> "12,50" (para o campo de valor). Vazio fica vazio. */
+function valorParaCampo(valor) {
+  if (valor === '' || valor === null || valor === undefined) return '';
+  return Number(valor).toFixed(2).replace('.', ',');
+}
+
+/* ---------- Dados carregados (App.dados) ---------- */
+
+/**
+ * Busca de novo no servidor os cadastros e o saldo de cada item (uma chamada só).
+ * Se alguém salvou algo enquanto a resposta vinha, ela pode ter o saldo de antes: joga fora e pede outra (D44).
+ */
+function recarregarDados() {
+  var salvos = App.salvos;
+  return chamar('carregarDados').then(function (dados) {
+    if (salvos !== App.salvos) return recarregarDados();
+    App.dados = dados;
+    App.dados.recebido_em = Date.now();
+    // As compras foram ligadas ou desligadas: o menu muda junto.
+    if (App.menuComCompras !== comprasLigadas()) desenharMenu();
+    return dados;
+  });
+}
+
+/** Reaproveita os dados se forem recentes; senão busca de novo, por trás ou esperando (seção 12, D44). */
+function garantirDadosRecentes() {
+  var idade = App.dados ? Date.now() - App.dados.recebido_em : Infinity;
+  if (idade >= IDADE_MAXIMA_DADOS_MS) return recarregarDados();
+  if (idade >= IDADE_DADOS_NOVOS_MS) atualizarPorTras();
+  return Promise.resolve(App.dados);
+}
+
+/** Busca os dados sem segurar a tela (uma busca por vez). Sem internet, fica com os que já tem. */
+function atualizarPorTras() {
+  if (App.buscandoPorTras) return;
+  App.buscandoPorTras = true;
+  var acabou = function () { App.buscandoPorTras = false; };
+  recarregarDados().then(redesenharSePuder).then(acabou, acabou);
+}
+
+/**
+ * Mostra os dados novos na tela que está aberta. Só nas telas de consulta (as que têm "redesenhar"),
+ * e nunca com alguém digitando ou com algo aberto por cima ou dentro da tela: aí os números novos entram na próxima vez.
+ */
+function redesenharSePuder() {
+  var tela = App.telas[App.telaAtual];
+  if (!tela || !tela.redesenhar || telaEmUso()) return;
+  var altura = window.scrollY;
+  tela.redesenhar(document.getElementById('conteudo'), App.visita.parametros);
+  window.scrollTo(0, altura);
+}
+
+/** Há uma janela aberta, um passo aberto (D42) ou o cursor em algo da tela (um texto, uma lista, um quadro)? */
+function telaEmUso() {
+  if (document.getElementById('janela')) return true;
+  if (App.passos.some(function (p) { return p.elemento.offsetParent; })) return true;
+  var foco = document.activeElement;
+  if (!foco) return false;
+  var naTela = ['conteudo', 'topo-direita'].some(function (id) { return document.getElementById(id).contains(foco); });
+  if (!naTela) return false;
+  return !(foco.tagName === 'INPUT' && foco.value === ''); // a busca vazia do Início recebe o cursor sozinha
+}
+
+function buscarNaLista(tabela, id) {
+  var lista = (App.dados && App.dados[tabela]) || [];
+  for (var i = 0; i < lista.length; i++) if (Number(lista[i].id) === Number(id)) return lista[i];
+  return null;
+}
+
+/** Troca (ou inclui) um registro na lista da tela depois de salvar. */
+function atualizarNaLista(tabela, registro) {
+  App.salvos++;
+  // Os totais (baixas do mês, por exemplo) mudaram: a próxima tela já busca os novos por trás (D44).
+  App.dados.recebido_em = Math.min(App.dados.recebido_em, Date.now() - IDADE_DADOS_NOVOS_MS);
+  var lista = App.dados[tabela];
+  for (var i = 0; i < lista.length; i++) {
+    if (Number(lista[i].id) === Number(registro.id)) {
+      lista[i] = Object.assign({}, lista[i], registro);
+      return lista[i];
+    }
+  }
+  var novo = Object.assign({ estoque: 0, em_uso: 0, total: 0, locais: [], locais_texto: '', indicador: { cor: 'cinza', texto: 'sem mínimo', nivel: 'sem' } }, registro);
+  lista.push(novo);
+  return novo;
+}
+
+function ativos(tabela) {
+  return ((App.dados && App.dados[tabela]) || []).filter(function (r) { return r.ativo === 'sim'; });
+}
+
+function ehUsoComum(local) { return local && local.setor === App.dados.setor_uso_comum; }
+
+/** Nome curto de um cadastro para mostrar na tela. */
+function nomeDe(tabela, registro) {
+  if (!registro) return '';
+  if (tabela === 'maquinas') return String(registro.titulo) + (ehUsoComum(registro) ? '' : ' (' + registro.setor + ')');
+  if (tabela === 'itens') return registro.descricao + (registro.codigo ? ' · ' + registro.codigo : '');
+  if (tabela === 'usuarios') return registro.nome + ' · ' + registro.email;
+  return registro.nome;
+}
+
+function tituloDoLocal(id) {
+  var local = buscarNaLista('maquinas', id);
+  return local ? String(local.titulo) : '?';
+}
+
+/** Sem acentos e em minúsculas, para a busca achar "Cabecote" e "cabeçote". */
+function normalizar(texto) {
+  return String(texto === null || texto === undefined ? '' : texto).toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/** Todas as palavras digitadas aparecem no texto? */
+function combinaBusca(termo, textoAlvo) {
+  var t = normalizar(termo).trim();
+  if (!t) return true;
+  var alvo = normalizar(textoAlvo);
+  return t.split(/\s+/).every(function (p) { return alvo.indexOf(p) >= 0; });
+}
+
+function fotoUrl(fotoId) {
+  return fotoId ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fotoId) + '&sz=w200' : '';
+}
+
+/** Foto pequena do item; só carrega quando aparece na tela (seção 12). */
+function fotoDoItem(item) {
+  return item.foto_id ? el('img', { class: 'foto', src: fotoUrl(item.foto_id), alt: '', loading: 'lazy' }) : el('div', { class: 'foto' });
+}
+
+function seloIndicador(indicador) {
+  if (!indicador) return null;
+  return el('span', { class: 'selo ' + indicador.cor }, indicador.texto);
+}
+
+/* ---------- Computador (D21, D22) ---------- */
+
+/** Tela larga com mouse: o uso principal. No celular o cursor não vai sozinho para um campo (abriria o teclado). */
+function ehComputador() {
+  return !!(window.matchMedia && window.matchMedia('(min-width: 901px) and (pointer: fine)').matches);
+}
+
+/** Põe o cursor no campo, só no computador. */
+function focarNoComputador(campoAlvo) {
+  if (campoAlvo && ehComputador()) setTimeout(function () { campoAlvo.focus(); }, 0);
+}
+
+/** Deixa um bloco clicável usável pelo teclado: Tab chega nele, Enter ou espaço aciona. */
+function acionavelPeloTeclado(elemento, acao) {
+  elemento.setAttribute('tabindex', '0');
+  elemento.setAttribute('role', 'button');
+  elemento.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); acao(); }
+  });
+  return elemento;
+}
+
+/** "Uso comum (2), T-101 (1)": cada local de Em uso com a quantidade (D22). */
+/** Locais resumidos para a tabela (D29): "T-101, CC-201 +5". */
+function resumoLocais(item, quantos) {
+  var locais = item.locais || [];
+  var nomes = locais.slice(0, quantos || 2).map(function (l) { return tituloDoLocal(l.maquina_id); });
+  return nomes.join(', ') + (locais.length > nomes.length ? ' +' + (locais.length - nomes.length) : '');
+}
+
+function textoLocais(item) {
+  return (item.locais || []).map(function (l) { return tituloDoLocal(l.maquina_id) + ' (' + l.quantidade + ')'; }).join(', ');
+}
+
+/** Botão que pede um segundo clique para confirmar (evita janelas de confirmação do navegador). */
+function botaoConfirmar(texto, textoConfirmar, classe, acao) {
+  var botao = el('button', { type: 'button', class: 'botao pequeno ' + (classe || '') }, texto);
+  var armado = false;
+  botao.addEventListener('click', function () {
+    if (!armado) {
+      armado = true;
+      botao.textContent = textoConfirmar;
+      setTimeout(function () { if (armado && !botao.disabled) { armado = false; botao.textContent = texto; } }, 5000);
+      return;
+    }
+    armado = false;
+    gravarComBotao(botao, acao).then(function () { botao.textContent = texto; });
+  });
+  return botao;
+}
+
+/**
+ * O servidor recusou porque outra pessoa mudou o mesmo campo (D41): busca os dados de novo,
+ * redesenha com aoAtualizar e mostra o aviso. Qualquer outro erro segue como está.
+ */
+function seOutraPessoaMudou(erro, aoAtualizar) {
+  if (!/^MUDOU/.test(erro.message)) throw erro;
+  return recarregarDados().then(function () {
+    if (aoAtualizar) aoAtualizar();
+    throw new Error(erro.message.replace(/^MUDOU:\s*/, ''));
+  });
+}
+
+/* ---------- Formulário de cadastro (usado em Cadastros e no "Cadastrar novo") ---------- */
+
+var NOMES_CADASTRO = {
+  categorias: 'categoria', maquinas: 'máquina ou local',
+  usuarios: 'usuário', itens: 'item'
+};
+
+/**
+ * Monta o formulário de um cadastro. inicial = registro para editar ou {} para incluir.
+ * aoSalvar(registro) é chamado depois de gravar.
+ */
+function formularioCadastro(tabela, inicial, aoSalvar, aoCancelar) {
+  inicial = inicial || {};
+  var idRequisicao = novoIdRequisicao();
+  var leitores = {}; // nome do campo -> função que lê o valor
+  var caixa = el('div', { class: 'mini-form' });
+  caixa.appendChild(el('h3', {}, tabela === 'usuarios' && !inicial.id ? 'Conceder acesso' : (inicial.id ? 'Editar ' : 'Cadastrar ') + NOMES_CADASTRO[tabela]));
+
+  function texto(nome, rotulo, extra) {
+    var valor = inicial[nome] === undefined || inicial[nome] === null ? '' : String(inicial[nome]);
+    var entrada = el('input', Object.assign({ type: 'text', value: valor }, extra || {}));
+    leitores[nome] = function () { return entrada.value; };
+    caixa.appendChild(campo(rotulo, entrada));
+  }
+  function lista(nome, rotulo, opcoes) {
+    var s = seletor([{ valor: '', texto: 'Escolha...' }].concat(opcoes), inicial[nome]);
+    leitores[nome] = function () { return s.value; };
+    caixa.appendChild(campo(rotulo, s));
+  }
+
+  if (tabela === 'categorias') {
+    texto('nome', 'Nome');
+    var consumivel = botoesEscolha([{ valor: 'não', texto: 'Não' }, { valor: 'sim', texto: 'Sim' }], inicial.consumivel === 'sim' ? 'sim' : 'não');
+    leitores.consumivel = consumivel.valor;
+    caixa.appendChild(campo('Os itens são consumíveis? (óleo, fluido: na baixa, o motivo é Consumo ou Extravio)', consumivel.elemento));
+  }
+  if (tabela === 'maquinas') {
+    texto('titulo', 'Título (ex.: D600)');
+    lista('setor', 'Setor', App.dados.setores.map(function (s) { return { valor: s, texto: s }; }));
+  }
+  if (tabela === 'usuarios') {
+    texto('nome', 'Nome');
+    // O e-mail completo não vem do servidor (D48): ao editar, o campo começa vazio.
+    texto('email', 'E-mail (o mesmo que a pessoa vai usar para entrar)', { type: 'email', value: '',
+      placeholder: inicial.id ? inicial.email + ' (deixe vazio para manter)' : '' });
+  }
+  if (tabela === 'itens') {
+    texto('codigo', 'Código interno (pode ficar vazio)');
+    texto('descricao', 'Descrição padronizada');
+    var categoria = seletorCadastro('categorias', 'Categoria', inicial.categoria_id);
+    leitores.categoria_id = categoria.valor;
+    caixa.appendChild(categoria.elemento);
+    texto('fornecedor', 'Fornecedor');
+    var minimo = inicial.id ? inicial.estoque_minimo : App.dados.config.estoque_minimo_padrao;
+    var campoMinimo = el('input', { type: 'number', inputmode: 'numeric', min: '0', step: '1', value: minimo === '' || minimo === undefined ? '' : String(minimo) });
+    leitores.estoque_minimo = function () { return campoMinimo.value; };
+    caixa.appendChild(campo('Estoque mínimo (vazio = sem mínimo)', campoMinimo));
+    var campoMargem = el('input', { type: 'number', inputmode: 'numeric', min: '0', step: '1', value: inicial.margem_alerta === undefined ? '' : String(inicial.margem_alerta),
+      placeholder: 'Vazio = padrão (' + App.dados.config.margem_alerta + ')' });
+    leitores.margem_alerta = function () { return campoMargem.value; };
+    caixa.appendChild(campo('Margem de alerta ("perto do mínimo")', campoMargem));
+    var campoValor = el('input', { type: 'text', inputmode: 'decimal', value: valorParaCampo(inicial.valor_unitario), placeholder: 'ex.: 12,50' });
+    leitores.valor_unitario = function () { return campoValor.value; };
+    caixa.appendChild(campo('Valor unitário (R$)', campoValor));
+  }
+
+  var salvar = el('button', { type: 'button', class: 'botao principal' }, 'Salvar');
+  function lerCampos() {
+    var valores = {};
+    Object.keys(leitores).forEach(function (k) { valores[k] = leitores[k](); });
+    return valores;
+  }
+  var original = inicial.id ? lerCampos() : null; // como estava ao abrir: o servidor grava só o que mudou (D41)
+  salvar.addEventListener('click', function () {
+    var registro = lerCampos();
+    if (inicial.id) registro.id = inicial.id;
+    gravarComBotao(salvar, function () {
+      return chamar('salvarCadastro', tabela, registro, idRequisicao, original).then(function (r) {
+        idRequisicao = novoIdRequisicao();
+        var salvo = atualizarNaLista(tabela, r.registro);
+        mostrarAviso(r.mensagem, 'ok');
+        if (aoSalvar) aoSalvar(salvo);
+      }, function (erro) { return seOutraPessoaMudou(erro, aoSalvar); });
+    });
+  });
+  var linha = el('div', { class: 'linha-botoes' }, [salvar]);
+  if (aoCancelar) abrirPasso(caixa, aoCancelar);
+  if (aoCancelar) linha.appendChild(el('button', { type: 'button', class: 'botao', onclick: aoCancelar }, 'Cancelar'));
+  caixa.appendChild(linha);
+  return caixa;
+}
+
+/**
+ * Lista de escolha com a opção "Cadastrar novo" (seção 7): abre o formulário ali mesmo
+ * e já deixa o novo cadastro selecionado. Devolve {elemento, valor(), definir(id)}.
+ * opcoes = {filtro(registro) -> bool, extras: [{valor, texto}] no começo da lista}
+ */
+function seletorCadastro(tabela, rotulo, valorInicial, aoMudar, opcoes) {
+  opcoes = opcoes || {};
+  var NOVO = '__novo__';
+  var caixa = el('div');
+  var area = el('div');
+  var atual = valorInicial === undefined || valorInicial === null ? '' : valorInicial;
+  var select;
+
+  function desenhar() {
+    var registros = ativos(tabela).filter(opcoes.filtro || function () { return true; })
+      .sort(function (a, b) { return nomeDe(tabela, a).localeCompare(nomeDe(tabela, b)); });
+    var lista = [{ valor: '', texto: 'Escolha...' }].concat(opcoes.extras || [], registros.map(function (r) {
+      return { valor: r.id, texto: nomeDe(tabela, r) };
+    }), [{ valor: NOVO, texto: '+ Cadastrar novo' }]);
+    select = seletor(lista, atual);
+    select.addEventListener('change', function () {
+      if (select.value === NOVO) {
+        area.innerHTML = '';
+        area.appendChild(formularioCadastro(tabela, opcoes.novoInicial || {}, function (novo) {
+          atual = novo.id;
+          area.innerHTML = '';
+          desenhar();
+          if (aoMudar) aoMudar(atual);
+        }, function () { area.innerHTML = ''; select.value = atual; }));
+        return;
+      }
+      atual = select.value;
+      if (aoMudar) aoMudar(atual);
+    });
+    caixa.innerHTML = '';
+    caixa.appendChild(campo(rotulo, select));
+    caixa.appendChild(area);
+  }
+  desenhar();
+  return {
+    elemento: caixa,
+    valor: function () { return atual; },
+    definir: function (v) { atual = v; desenhar(); }
+  };
+}
+
+/* ---------- Estorno ---------- */
+
+/** Caixa para estornar um movimento, com observação obrigatória. */
+function caixaEstorno(movimento, aoConcluir) {
+  var idRequisicao = novoIdRequisicao();
+  var obs = el('textarea', { placeholder: 'Por que este registro está errado?' });
+  var botao = el('button', { type: 'button', class: 'botao perigo' }, 'Confirmar estorno');
+  var caixa = el('div', { class: 'mini-form' }, [
+    el('p', {}, 'Estornar ' + descreverMovimento(movimento) + '. O registro fica no histórico, marcado como estornado.'),
+    campo('Observação', obs),
+    botao
+  ]);
+  botao.addEventListener('click', function () {
+    gravarComBotao(botao, function () {
+      return chamar('estornarMovimento', movimento.id, obs.value, idRequisicao).then(function (r) {
+        if (r.item) atualizarNaLista('itens', r.item);
+        mostrarAviso(r.mensagem + ' ' + textoSaldo(r.saldo), 'ok');
+        if (aoConcluir) aoConcluir(r);
+      });
+    });
+  });
+  return caixa;
+}
+
+var NOMES_TIPO = { ENTRADA: 'Entrada', EM_USO: 'Em uso', TRANSFERENCIA: 'Transferência', BAIXA: 'Baixa', AJUSTE: 'Ajuste', ESTORNO: 'Estorno' };
+
+/** "Em uso de 2 em D600 (do estoque)" */
+function descreverMovimento(m) {
+  var local = function (id, titulo) { return titulo || tituloDoLocal(id); };
+  var q = Number(m.quantidade);
+  var texto = (NOMES_TIPO[m.tipo] || m.tipo) + ' de ' + (m.tipo === 'AJUSTE' && q > 0 ? '+' : '') + q;
+  if (m.tipo === 'EM_USO') texto += ' em ' + local(m.maquina_id, m.maquina) + (m.procedencia === 'ENTRADA_DIRETA' ? ' (entrada direta)' : ' (do estoque)');
+  if (m.tipo === 'TRANSFERENCIA') texto += ' de ' + local(m.maquina_id, m.maquina) + ' para ' + local(m.maquina_destino_id, m.maquina_destino);
+  if (m.tipo === 'BAIXA') {
+    texto += (m.maquina_id === '' || m.maquina_id === null ? ' no estoque' : ' em ' + local(m.maquina_id, m.maquina)) + ' (' + m.motivo + ')';
+    if (m.turno) texto += ', turno ' + m.turno;
+  }
+  return texto;
+}
+
+/** Texto do saldo depois de gravar: "Em estoque: 7 · D600: 3 · Total: 10" */
+function textoSaldo(saldo) {
+  var partes = ['Em estoque: ' + saldo.estoque];
+  saldo.locais.forEach(function (l) { partes.push(l.titulo + ': ' + l.quantidade); });
+  partes.push('Estoque total: ' + saldo.total);
+  return partes.join(' · ');
+}
+
+/* ---------- Meses nos gráficos e nas tabelas (os gráficos ficam em Graficos.html) ---------- */
+
+function mesBR(mes) { var p = String(mes).split('-'); return p[1] + '/' + p[0]; }
+
+/** Embaixo do gráfico: "* mês incompleto: dez/24 (17/12 a 31/12)". Nada se todos os meses estão completos. */
+function notaMesesIncompletos(meses) {
+  var partes = meses.filter(function (m) { return m.parcial; }).map(function (m) {
+    var nome = NOMES_MES_CURTO[Number(m.mes.split('-')[1]) - 1] + '/' + m.mes.slice(2, 4);
+    if (m.parcial_ate < m.parcial_de) return nome + ' (ainda não começou)';
+    return nome + ' (' + dataBR(m.parcial_de).slice(0, 5) + ' a ' + dataBR(m.parcial_ate).slice(0, 5) + ')';
+  });
+  if (!partes.length) return null;
+  return el('p', { class: 'secundario' }, '* mês incompleto: ' + partes.join('; ') + '.');
+}
+
+/**
+ * Tabela de meses: com mais de 12 linhas, fica recolhida atrás de um botão na tela (D27).
+ * No papel sai sempre aberta (regra .recolhida em Estilo.html).
+ */
+function tabelaDeMeses(tabela, quantidade) {
+  if (quantidade <= MAXIMO_COM_TODOS_OS_NUMEROS) return tabela;
+  var caixa = el('div', { class: 'recolhida' }, tabela);
+  var texto = 'Ver os números de cada mês (' + quantidade + ')';
+  var botao = el('button', { type: 'button', class: 'botao pequeno nao-imprimir', onclick: function () {
+    var aberta = caixa.classList.toggle('aberta');
+    botao.textContent = aberta ? 'Esconder os números de cada mês' : texto;
+  } }, texto);
+  return el('div', {}, [botao, caixa]);
+}
+
+/* ---------- Janela, lista de registros e ficha (D25) ---------- */
+
+/**
+ * Janela por cima da tela (fecha no ✕, no Esc ou no "← Voltar"). Não sai na impressão.
+ * Devolve {trocar(conteudo, titulo, aoVoltar)} para trocar o que aparece dentro (lista <-> ficha).
+ * aoVoltar, opcional: o que o "← Voltar" faz (padrão: fecha a janela; D39).
+ */
+function abrirJanela(titulo, conteudo) {
+  var antiga = document.getElementById('janela');
+  if (antiga) antiga.remove();
+  var cabeca = el('h2', {}, titulo);
+  var voltar = null;
+  var corpo = el('div', { class: 'janela-corpo' }, conteudo);
+  var janela = el('dialog', { id: 'janela', class: 'janela nao-imprimir' }, [
+    el('div', { class: 'janela-topo' }, [
+      el('button', { type: 'button', class: 'botao pequeno', onclick: function () { if (voltar) voltar(); else janela.close(); } }, '← Voltar'),
+      cabeca,
+      el('button', { type: 'button', class: 'botao pequeno', 'aria-label': 'Fechar', onclick: function () { janela.close(); } }, '✕')]),
+    corpo
+  ]);
+  janela.addEventListener('close', function () { janela.remove(); });
+  document.body.appendChild(janela);
+  janela.showModal();
+  return {
+    trocar: function (novo, novoTitulo, aoVoltar) {
+      voltar = aoVoltar || null;
+      corpo.innerHTML = '';
+      acrescentar(corpo, novo);
+      if (novoTitulo) cabeca.textContent = novoTitulo;
+      corpo.scrollTop = 0;
+    },
+    fechar: function () { janela.close(); }
+  };
+}
+
+/** Janela que explica e pede a confirmação de algo importante. acao() devolve a promessa da gravação. */
+function confirmarEmJanela(titulo, explicacao, textoBotao, classe, acao) {
+  var confirmar = el('button', { type: 'button', class: 'botao ' + classe }, textoBotao);
+  var janela = abrirJanela(titulo, el('div', {}, [
+    el('p', {}, explicacao),
+    el('div', { class: 'linha-botoes' }, [confirmar, el('button', { type: 'button', class: 'botao', onclick: function () { janela.fechar(); } }, 'Cancelar')])
+  ]));
+  confirmar.addEventListener('click', function () { gravarComBotao(confirmar, acao).then(janela.fechar); });
+}
+
+/** Abre a janela com a lista de registros do filtro; clicar num registro mostra a ficha. */
+function abrirListaDeRegistros(titulo, filtro) {
+  var janela = abrirJanela(titulo, el('p', { class: 'carregando' }, 'Carregando...'));
+  chamar('listarRegistros', filtro).then(function (r) {
+    var mostrarLista = function () {
+      janela.trocar(listaDeRegistros(r, true, function (f) {
+        janela.trocar(fichaDoRegistro(f, janela.fechar), 'Registro nº ' + f.id, mostrarLista);
+      }), titulo);
+    };
+    mostrarLista();
+  }).catch(function (erro) { janela.trocar(el('p', { class: 'alerta' }, erro.message)); });
+}
+
+/** Tabela de registros. comTotais: mostra unidades e R$ no rodapé (quando todos são do mesmo tipo). */
+function listaDeRegistros(r, comTotais, aoAbrir) {
+  if (!r.total) return el('p', { class: 'dica' }, 'Nenhum registro encontrado.');
+  var resumo = r.total + (r.total === 1 ? ' registro' : ' registros') +
+    (comTotais ? ' · ' + r.quantidade + ' unidades · ' + dinheiro(r.valor) : '') +
+    (r.mostrando < r.total ? ' · mostrando os ' + r.mostrando + ' mais recentes' : '');
+  return el('div', {}, [
+    el('p', { class: 'secundario' }, resumo + '. Clique num registro para ver a ficha.'),
+    el('div', { class: 'tabela-rolavel' }, el('table', {}, [
+      el('tr', {}, ['Data', 'Registro', 'Item', 'R$', 'Quem lançou'].map(function (t, k) { return el('th', { class: k === 3 ? 'num' : '' }, t); })),
+      r.registros.map(function (f) {
+        var abrir = function () { aoAbrir(f); };
+        return acionavelPeloTeclado(el('tr', { class: 'clicavel' + (f.estornado ? ' inativo' : ''), onclick: abrir }, [
+          el('td', {}, dataBR(f.data_hora)),
+          el('td', {}, [descreverMovimento(f), f.estornado ? ' (estornado)' : '', ' ', seloDeOrigem(f.origem)]),
+          el('td', {}, f.item + (f.codigo ? ' · ' + f.codigo : '')),
+          el('td', { class: 'num' }, f.valor ? dinheiro(f.valor) : '—'),
+          el('td', {}, f.usuario)
+        ]), abrir);
+      })
+    ])),
+    el('p', { class: 'secundario' }, resumo + '.')
+  ]);
+}
+
+function seloDeOrigem(origem) {
+  if (origem === 'SIMULADO') return el('span', { class: 'selo simulado' }, 'simulado');
+  if (origem === 'CARGA_INICIAL') return el('span', { class: 'selo cinza' }, 'carga inicial');
+  return null;
+}
+
+var NOMES_ORIGEM = { NORMAL: 'Uso normal', SIMULADO: 'Simulado (dado de teste)', CARGA_INICIAL: 'Carga inicial' };
+var NOMES_PROCEDENCIA = { ESTOQUE: 'Estoque', ENTRADA_DIRETA: 'Entrada direta' };
+
+/** Ficha de um registro: tudo o que foi gravado, com nomes. fechar fecha a janela antes de abrir o item. */
+function fichaDoRegistro(f, fechar) {
+  var linhas = [
+    ['Registro nº', f.id],
+    ['Data e hora', dataBR(f.data_hora)],
+    ['Tipo', NOMES_TIPO[f.tipo] || f.tipo],
+    ['O que foi feito', descreverMovimento(f)],
+    ['Item', f.item + (f.codigo ? ' · cód. ' + f.codigo : ' · sem código')],
+    ['Quantidade', f.quantidade],
+    ['Valor unitário', f.valor_unitario === '' ? '' : dinheiro(f.valor_unitario)],
+    ['Valor (R$)', f.valor_unitario === '' ? '' : dinheiro(f.valor)],
+    ['De onde', f.tipo === 'BAIXA' ? (f.maquina || 'Estoque') : (f.tipo === 'TRANSFERENCIA' ? f.maquina : '')],
+    ['Para onde', f.tipo === 'EM_USO' ? f.maquina : (f.tipo === 'TRANSFERENCIA' ? f.maquina_destino : '')],
+    ['Procedência', NOMES_PROCEDENCIA[f.procedencia] || ''],
+    ['Máquina de uso', f.tipo === 'BAIXA' ? (f.maquina_uso || 'Não identificada') : f.maquina_uso],
+    ['Motivo', f.motivo ? nomeComMaiuscula(f.motivo) : ''],
+    ['Turno', f.turno ? nomeComMaiuscula(f.turno) : ''],
+    ['Quem lançou', f.usuario],
+    ['Observação', f.observacao || '—'],
+    ['Origem', NOMES_ORIGEM[f.origem] || NOMES_ORIGEM.NORMAL],
+    ['Desfaz o registro nº', f.estorno_de_id],
+    ['Estornado', f.estorno ? 'Sim, em ' + dataBR(f.estorno.data_hora) + ' por ' + f.estorno.usuario +
+      ' (registro nº ' + f.estorno.id + (f.estorno.observacao ? ': "' + f.estorno.observacao + '"' : '') + ')' : 'Não']
+  ].filter(function (l) { return l[1] !== '' && l[1] !== null && l[1] !== undefined; });
+  return el('div', {}, [
+    el('dl', { class: 'ficha' }, linhas.map(function (l) { return [el('dt', {}, l[0]), el('dd', {}, String(l[1]))]; })),
+    el('div', { class: 'linha-botoes' }, [
+      el('button', { type: 'button', class: 'botao pequeno', onclick: function () {
+        if (fechar) fechar();
+        mostrarTela('estoque', { itemId: f.item_id });
+      } }, 'Abrir o item')
+    ])
+  ]);
+}
+
+function nomeComMaiuscula(texto) { return texto.charAt(0).toUpperCase() + texto.slice(1); }
+
+/* ---------- Início ---------- */
+
+function iniciarApp() {
+  desenharMenu();
+  ligarFechamentoDasListas();
+  document.getElementById('sair').appendChild(botaoConfirmar('Sair', 'Sair mesmo?', 'sair', sairDoApp)); // voltar exige outro código
+  document.getElementById('botao-voltar').addEventListener('click', voltarTela);
+  document.getElementById('botao-menu').addEventListener('click', function () { abrirMenuCelular(true); });
+  document.getElementById('fundo-menu').addEventListener('click', function () { abrirMenuCelular(false); });
+  var token = lerToken();
+  if (!token) { mostrarTela('login'); return; }
+  App.token = token;
+  carregando(document.getElementById('conteudo'), 'Carregando...');
+  // Uma chamada só: confere a sessão e já traz os dados (seção 12).
+  recarregarDados().then(function (dados) {
+    entrarComDados(dados.usuario);
+  }).catch(function (erro) {
+    if (!App.token) return; // a sessão acabou: chamar() já voltou para a entrada
+    mostrarTela('login');
+    mostrarAviso(erro.message, 'erro');
+  });
+}
+
+/** Depois do código certo (tela de entrada): busca os dados e abre o Início. */
+function aposEntrar(usuario) {
+  App.usuario = usuario;
+  carregando(document.getElementById('conteudo'), 'Carregando cadastros...');
+  recarregarDados().then(function (dados) { entrarComDados(dados.usuario); }).catch(function (erro) {
+    mostrarAviso(erro.message, 'erro');
+  });
+}
+
+function entrarComDados(usuario) {
+  App.usuario = usuario;
+  document.getElementById('usuario-nome').textContent = usuario.nome;
+  document.getElementById('usuario-nome').title = usuario.nome; // inteiro, se a barra cortar
+  mostrarTela('inicio');
+}
+
+function sairDoApp() {
+  var token = App.token;
+  apagarToken();
+  document.getElementById('usuario-nome').textContent = '';
+  chamarSemSessao('sair', token).catch(function () { /* a sessão do aparelho já foi apagada */ });
+  mostrarTela('login');
+  return Promise.resolve(); // não espera o servidor
+}
+
+window.addEventListener('load', iniciarApp);
+</script>

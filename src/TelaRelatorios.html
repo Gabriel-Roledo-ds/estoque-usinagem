@@ -1,0 +1,739 @@
+<script>
+/**
+ * TelaRelatorios.html
+ * Relatórios (seção 8), escolhidos pelo menu Relatórios:
+ * - Ferramentas e insumos (D47): faixa de números, valor por motivo, tendência, baixas por mês, gasto por máquina e, embaixo, as tabelas.
+ * - Máquinas: baixas e R$ por máquina, motivo, categoria e turno.
+ * - Comparar anos (D28): as baixas de um ano contra as de outro, mês a mês.
+ * - Sugestão de compra de um item (sem entrada no menu): abre pelo "Por quê?" da Lista de compras (D30).
+ * O PDF sai pela impressão do navegador. Gráficos e tabelas usam as mesmas contas.
+ */
+// Conferidas juntas, também para daltonismo (D46). Sempre com legenda: a cor nunca é o único sinal.
+var CORES_MOTIVO = { desgaste: '#e39a1c', quebra: '#c8453b', extravio: '#1a9a8a', consumo: '#2f6db5' };
+
+/**
+ * Motivos que viram coluna, na ordem das telas (D36): os três da ferramenta sempre; Consumo só se houve
+ * no período; se só houve motivo de consumível, desgaste e quebra somem.
+ */
+function motivosNaTela(porMotivo) {
+  var teve = {};
+  porMotivo.forEach(function (l) { teve[l.motivo] = true; });
+  if (!teve.consumo) return ['desgaste', 'quebra', 'extravio'];
+  return teve.desgaste || teve.quebra ? ['desgaste', 'quebra', 'extravio', 'consumo'] : ['extravio', 'consumo'];
+}
+
+function coresDosMotivos(motivos) { return motivos.map(function (m) { return CORES_MOTIVO[m]; }); }
+
+registrarTela('relatorios', {
+  abrir: function (area, parametros) {
+    if (parametros.itemId) { abrirJustificativaItem(area, parametros.itemId); return; }
+    garantirDadosRecentes().then(function () {
+      // Sem aba, abre Ferramentas e insumos (D30).
+      var aba = parametros.aba || 'ferramentas';
+      if (aba === 'maquinas') relatorioMaquinas(area);
+      else if (aba === 'anos') relatorioAnos(area);
+      else relatorioFerramentas(area);
+    }).catch(function (erro) { area.innerHTML = ''; mostrarAviso(erro.message, 'erro'); });
+  }
+});
+
+function avisoSimulado(inclui) {
+  return inclui ? el('p', { class: 'alerta' }, 'Atenção: estes números incluem dados SIMULADOS (planilha de teste).') : null;
+}
+
+function botaoImprimir() {
+  return el('button', { type: 'button', class: 'botao pequeno nao-imprimir', onclick: function () { window.print(); } }, 'Imprimir / salvar PDF');
+}
+
+/** Título do relatório com o botão de PDF ao lado, pequeno (D33). */
+function tituloComPdf(texto, comSimulados) {
+  var selo = comSimulados ? el('span', { class: 'selo simulado', title: 'Estes números incluem dados simulados (planilha de teste).' }, 'dados simulados') : null;
+  return el('div', { class: 'titulo-relatorio' }, [el('h2', {}, [texto + ' ', selo]), botaoImprimir()]);
+}
+
+/** Alto do relatório: título, filtros, aviso (se houver) e explicação. */
+function topoDoRelatorio(texto, comSimulados, filtros, explicacao, aviso) {
+  return el('div', { class: 'topo-relatorio' }, [tituloComPdf(texto, comSimulados), linhaDeFiltros(filtros), aviso, notaDoRelatorio(explicacao)]);
+}
+
+function arred(n) { return n === null || n === undefined ? '—' : String(Math.round(n * 10) / 10).replace('.', ','); }
+
+function opcoesCategorias() {
+  return [{ valor: '', texto: 'Todas' }].concat(ativos('categorias').map(function (c) { return { valor: c.id, texto: c.nome }; }));
+}
+
+/* ---------- Sugestão de compra: um item ---------- */
+
+function abrirJustificativaItem(area, itemId, quantidade) {
+  carregando(area, 'Calculando...');
+  chamar('detalheJustificativa', itemId, quantidade === undefined ? '' : quantidade).then(function (d) {
+    area.innerHTML = '';
+    var c = d.conta;
+    var cartao = el('section', { class: 'cartao' });
+
+    cartao.appendChild(tituloComPdf('Sugestão de compra: ' + d.item.descricao));
+    cartao.appendChild(el('p', { class: 'secundario' }, (d.item.codigo ? 'Cód. ' + d.item.codigo + ' · ' : '') + 'Gerado em ' + dataBR(d.gerado_em)));
+    if (d.inclui_simulado) cartao.appendChild(avisoSimulado(true)); // sem simulado, avisoSimulado devolve null
+    c.avisos.forEach(function (a) { cartao.appendChild(el('p', { class: 'alerta' }, 'Aviso: ' + a + '.')); });
+
+    // Primeiro a resposta e o porquê em linguagem simples; a conta técnica fica recolhida (D17).
+    cartao.appendChild(el('p', { class: 'resumo-saldo' }, c.sugerido === 0 ? 'Não precisa comprar agora' : 'Comprar ' + c.sugerido + ' unidade' + (c.sugerido === 1 ? '' : 's')));
+    cartao.appendChild(el('p', {}, porqueSimples(c)));
+    cartao.appendChild(tabelaSugestao(c));
+
+    cartao.appendChild(el('h3', {}, 'Baixas por mês'));
+    var grafico = el('div', { class: 'grafico' });
+    cartao.appendChild(grafico);
+    cartao.appendChild(tabelaSimples(['Mês', 'Baixas'], d.meses.map(function (m) { return [mesBR(m.mes), m.baixas]; })));
+
+    cartao.appendChild(el('h3', {}, 'Quanto tempo dura a compra'));
+    var linhas = [linhaProjecao('Sugerido', c.sugerido, c.cobertura_sugerido, c.periodo)];
+    if (d.comparacao) linhas.push(linhaProjecao('Informado', d.comparacao.quantidade, d.comparacao.cobertura_dias, c.periodo));
+    cartao.appendChild(el('div', { class: 'tabela-rolavel' }, el('table', {}, [
+      el('tr', {}, [el('th', {}, ''), el('th', { class: 'num' }, 'Comprar'), el('th', { class: 'num' }, 'Dura (dias)'), el('th', {}, 'Precisa durar ' + arred(c.periodo) + ' dias')]),
+      linhas
+    ])));
+    cartao.appendChild(el('p', { class: 'dica' }, 'Quantos dias o estoque e a compra duram juntos, sem usar a reserva do estoque mínimo.'));
+
+    cartao.appendChild(el('details', { class: 'conta-detalhada' }, [
+      el('summary', {}, 'Ver a conta detalhada'),
+      el('div', { class: 'conta' }, textoConta(c))
+    ]));
+
+    var q = el('input', { type: 'number', inputmode: 'numeric', min: '0', step: '1', value: d.comparacao ? String(d.comparacao.quantidade) : '' });
+    var comparar = el('button', { type: 'button', class: 'botao' }, 'Comparar');
+    comparar.addEventListener('click', function () { abrirJustificativaItem(area, itemId, q.value); });
+    cartao.appendChild(el('div', { class: 'mini-form nao-imprimir' }, [campo('Comparar com outra quantidade', q), comparar]));
+    area.appendChild(cartao);
+    if (d.comparacao) abrirPasso(cartao, function () { abrirJustificativaItem(area, itemId); }); // Voltar tira a comparação (D42)
+    desenharGrafico(grafico, 'colunas', [['Mês', 'Baixas']].concat(d.meses.map(function (m) { return [mesBR(m.mes), m.baixas]; })), [COR_MES_ATUAL]);
+  }).catch(function (erro) { area.innerHTML = ''; mostrarAviso(erro.message, 'erro'); });
+}
+
+/** "cerca de 1 a cada 5 dias" ou "cerca de 2 por dia": o ritmo de baixas em palavras. */
+function ritmoSimples(consumoDiario) {
+  if (consumoDiario <= 0) return 'nenhuma baixa';
+  if (consumoDiario >= 1) return 'cerca de ' + arred(consumoDiario) + ' por dia';
+  return 'cerca de 1 a cada ' + Math.round(1 / consumoDiario) + ' dias';
+}
+
+/** O porquê da sugestão em uma frase, sem fórmula. */
+function porqueSimples(c) {
+  if (c.baixas === 0) return 'Não houve baixas nos últimos ' + c.dias_historico + ' dias, então a sugestão só repõe o estoque mínimo.';
+  return 'Nos últimos ' + c.dias_historico + ' dias saíram ' + c.baixas + ' (' + ritmoSimples(c.consumo_diario) + '). ' +
+    'A compra precisa durar ' + arred(c.periodo) + ' dias: ' + arred(c.prazo_entrega) + ' até chegar e mais ' + c.intervalo_pedidos +
+    ' até o próximo pedido. Nesse tempo devem sair cerca de ' + c.previsto + '.';
+}
+
+/** A conta como soma e subtração simples, de cima para baixo. */
+function tabelaSugestao(c) {
+  var linha = function (texto, sinal, valor, destaque) {
+    var v = (sinal ? sinal + ' ' : '') + valor;
+    return el('tr', {}, [el('td', {}, destaque ? el('strong', {}, texto) : texto), el('td', { class: 'num' }, destaque ? el('strong', {}, v) : v)]);
+  };
+  var bruto = c.previsto + c.estoque_minimo - c.estoque_total - c.pendente;
+  return el('div', { class: 'tabela-rolavel' }, el('table', {}, [
+    linha('Vai sair até a próxima compra', '+', c.previsto),
+    linha('Reserva (estoque mínimo)' + (c.sem_minimo ? ', item sem mínimo' : ''), '+', c.estoque_minimo),
+    linha('Já tem (em estoque + em uso)', '−', c.estoque_total),
+    linha('Já pedido, ainda não chegou', '−', c.pendente),
+    linha(bruto < 0 ? 'Comprar (sobra ' + (-bruto) + ', então nada)' : 'Comprar', '', c.sugerido, true)
+  ]));
+}
+
+/** A conta da seção 8, passo a passo, com os números do item (fica recolhida). */
+function textoConta(c) {
+  var linhas = [
+    'Dias analisados: ' + c.dias_historico + ' (os últimos ' + c.janela_dias + ' dias, ou menos se o item é mais novo)',
+    'Baixas no período: ' + c.baixas,
+    'Consumo diário: ' + c.baixas + ' / ' + c.dias_historico + ' = ' + arred(c.consumo_diario) + ' por dia',
+    'Prazo de entrega: ' + arred(c.prazo_entrega) + ' dias (' + (c.prazo_fonte === 'media' ? 'média real de ' + c.pedidos_concluidos + ' pedidos concluídos' : 'prazo padrão; o item ainda tem menos de 3 pedidos concluídos') + ')',
+    'Período a cobrir: ' + arred(c.prazo_entrega) + ' + ' + c.intervalo_pedidos + ' (intervalo entre pedidos) = ' + arred(c.periodo) + ' dias',
+    'Vai sair: ' + c.baixas + ' x ' + arred(c.periodo) + ' / ' + c.dias_historico + ', arredondado para cima = ' + c.previsto,
+    'Estoque mínimo: ' + c.estoque_minimo + (c.sem_minimo ? ' (item sem mínimo definido)' : ''),
+    'Estoque total (em estoque + em uso): ' + c.estoque_total,
+    'Pendente (aprovado e ainda não entregue): ' + c.pendente,
+    'Sugerido: ' + c.previsto + ' + ' + c.estoque_minimo + ' - ' + c.estoque_total + ' - ' + c.pendente + ' = ' + c.sugerido + (c.sugerido === 0 ? ' (não precisa comprar agora)' : '')
+  ];
+  return linhas.join('\n');
+}
+
+function linhaProjecao(rotulo, quantidade, cobertura, periodo) {
+  var comparacao = cobertura === null ? 'sem consumo registrado' :
+    (cobertura + 1e-9 >= periodo ? 'cobre o período' : 'faltam cerca de ' + Math.ceil(periodo - cobertura) + ' dias');
+  return el('tr', {}, [el('td', {}, rotulo), el('td', { class: 'num' }, String(quantidade)),
+    el('td', { class: 'num' }, cobertura === null ? '—' : arred(cobertura)), el('td', {}, comparacao)]);
+}
+
+/* ---------- Partes comuns dos relatórios do período ---------- */
+
+/** Começo do mês de dois meses atrás até hoje. */
+function periodoPadrao() {
+  var d = new Date();
+  var inicio = new Date(d.getFullYear(), d.getMonth() - 2, 1);
+  return { inicio: inicio.getFullYear() + '-' + String(inicio.getMonth() + 1).padStart(2, '0') + '-01', fim: hojeTexto() };
+}
+
+/**
+ * Tabela simples: a última coluna é número. Tabela vazia vira "Sem dados no período".
+ * aoClicarLinha(indice), opcional: a linha vira clicável (mouse, Tab e Enter) e abre os registros dela (D25).
+ * numericas, opcional: posições das colunas de número que vêm como texto (ex.: "R$ 10,00"), alinhadas à direita.
+ */
+function tabelaSimples(colunas, linhas, aoClicarLinha, numericas) {
+  if (!linhas.length) return el('p', { class: 'dica' }, 'Sem dados no período.');
+  var ultima = colunas.length - 1;
+  var ehNumero = function (v, i) { return typeof v === 'number' || !!v.nodeType || i === ultima || (numericas || []).indexOf(i) >= 0; };
+  return el('div', { class: 'tabela-rolavel' }, el('table', {}, [
+    el('tr', {}, colunas.map(function (c, i) { return el('th', { class: i > 0 && ehNumero(linhas[0][i], i) ? 'num' : '' }, c); })),
+    linhas.map(function (l, indice) {
+      var linha = el('tr', {}, l.map(function (v, i) { return el('td', { class: ehNumero(v, i) ? 'num' : '' }, v.nodeType ? v : typeof v === 'number' ? numeroBR(v) : String(v)); }));
+      if (!aoClicarLinha) return linha;
+      var abrir = function () { aoClicarLinha(indice); };
+      linha.className = 'clicavel';
+      linha.addEventListener('click', abrir);
+      return acionavelPeloTeclado(linha, abrir);
+    })
+  ]));
+}
+
+function cartaoTabela(titulo, colunas, linhas, aoClicarLinha, numericas) {
+  return el('section', { class: 'cartao' }, [el('h3', {}, titulo), tabelaSimples(colunas, linhas, aoClicarLinha, numericas)]);
+}
+
+/** Quantidade com a % ao lado, em cinza: "8  28%" (D36). Zero fica sem %. */
+function comPct(quantidade, total) {
+  return el('span', {}, [numeroBR(quantidade), el('span', { class: 'pct' }, quantidade && total ? ' ' + Math.round(quantidade / total * 100) + '%' : '')]);
+}
+
+/** Baixas por máquina (D36): uma linha por máquina, uma coluna por motivo, Total e R$. Igual nos dois relatórios. */
+function tabelaPorMotivo(porMaquina, motivos, aoClicarLinha) {
+  return tabelaSimples(['Máquina'].concat(motivos.map(nomeMotivo), ['Total', 'R$']), porMaquina.map(function (l) {
+    return [l.maquina].concat(motivos.map(function (m) { return comPct(l.motivos[m], l.quantidade); }), [l.quantidade, dinheiro(l.valor)]);
+  }), aoClicarLinha);
+}
+
+/* ---------- Clique, filtros e impressão (D25) ---------- */
+
+/** No filtro dos registros, o vazio da tabela ("Não identificada", "Sem turno") vira null = "vazio". */
+function valorOuVazio(v) { return v === '' || v === null || v === undefined ? null : v; }
+
+/** Abre os registros de um pedaço do relatório: os filtros do relatório + o que foi clicado. */
+function verRegistros(base, extra, titulo) {
+  abrirListaDeRegistros(titulo, Object.assign({}, base, extra));
+}
+
+// No papel, os filtros já estão no cabeçalho de impressão.
+function linhaDeFiltros(texto) { return el('p', { class: 'secundario nao-imprimir' }, 'Filtros: ' + texto + '.'); }
+
+/** A explicação do relatório e a dica de clique, numa linha só (D36). No papel, só a explicação. */
+function notaDoRelatorio(texto) {
+  return el('p', { class: 'secundario' }, [texto ? texto + ' ' : '',
+    el('span', { class: 'nao-imprimir' }, 'Clique num gráfico ou numa linha de tabela para ver os registros, um a um.')]);
+}
+
+/** Só no papel: nome do relatório, período, filtros e quando/por quem foi gerado. */
+function cabecalhoDeImpressao(nomeRelatorio, periodo, filtros) {
+  var agora = new Date();
+  var dois = function (n) { return (n < 10 ? '0' : '') + n; };
+  var gerado = dois(agora.getDate()) + '/' + dois(agora.getMonth() + 1) + '/' + agora.getFullYear() + ' ' + dois(agora.getHours()) + ':' + dois(agora.getMinutes());
+  return el('div', { class: 'ao-imprimir cabecalho-impressao' }, [
+    el('div', { class: 'marca-impressao' }, 'Estoque Usinagem · ' + nomeRelatorio),
+    el('div', {}, 'Período: ' + periodo + ' · Filtros: ' + filtros),
+    el('div', {}, 'Gerado em ' + gerado + ' por ' + ((App.dados && App.dados.usuario && App.dados.usuario.nome) || ''))
+  ]);
+}
+
+/** Só no papel: o que cada termo quer dizer, para quem não usa o sistema. */
+function comoLer(extras) {
+  var itens = [
+    'Baixa = a ferramenta ou o insumo acabou: desgaste (fim da vida útil), quebra, extravio (sumiu) ou, em óleos e fluidos, consumo (usado até o fim) e extravio (sumiu, vazou ou venceu). Enviar para uma máquina ("Em uso") não é baixa.',
+    'R$ = quantidade × o preço do item quando a baixa foi registrada. Mudar o preço depois não muda as baixas antigas.',
+    'Registros desfeitos (estornados) e a carga inicial do estoque ficam fora dos números.'
+  ].concat(extras || []);
+  return el('section', { class: 'cartao ao-imprimir' }, [el('h3', {}, 'Como ler este relatório'), el('ul', {}, itens.map(function (t) { return el('li', {}, t); }))]);
+}
+
+var LINHAS_DE_TABELA_CURTA = 8;
+
+/**
+ * Cartões lado a lado no computador; um embaixo do outro no celular (D22).
+ * Encaixe (D33): só ficam lado a lado as tabelas curtas (até 8 linhas), duas a duas.
+ * A tabela longa e o cartão curto que sobrar sozinho ocupam a linha inteira, sem deixar buraco.
+ */
+function ladoALado(cartoes) {
+  var curto = function (c) { return c.querySelectorAll('tr').length - 1 <= LINHAS_DE_TABELA_CURTA; };
+  var ordem = [], esperando = null;
+  cartoes.filter(function (c) { return c; }).forEach(function (c) {
+    if (!curto(c)) { c.classList.add('largo'); ordem.push(c); return; }
+    if (esperando) { ordem.splice(ordem.indexOf(esperando) + 1, 0, c); esperando = null; return; } // forma par com o curto anterior
+    ordem.push(c);
+    esperando = c;
+  });
+  if (esperando) esperando.classList.add('largo');
+  return el('div', { class: 'grade-relatorio' }, ordem);
+}
+
+/** Os motivos sempre na mesma ordem: a das colunas das tabelas (D36). */
+function naOrdemDosMotivos(porMotivo) {
+  var ordem = Object.keys(CORES_MOTIVO);
+  return porMotivo.slice().sort(function (a, b) { return ordem.indexOf(a.motivo) - ordem.indexOf(b.motivo); });
+}
+
+/** Os quadros "Baixas" e "Valor", que abrem a faixa de Ferramentas e de Máquinas. */
+function quadrosDoTotal(r, abrirTodas) {
+  return [quadro('Baixas', numeroBR(r.total_baixas), 'unidades', '', abrirTodas), quadroEmReais('Valor', r.valor_baixas, 'no período', '', abrirTodas)];
+}
+
+/** Um quadro por motivo, com o valor (R$), a quantidade e a % das unidades do período (D22, D31). */
+function quadrosPorMotivo(porMotivo, abrir) {
+  return naOrdemDosMotivos(porMotivo).map(function (l) {
+    return quadroEmReais(nomeMotivo(l.motivo), l.valor, numeroBR(l.quantidade) + ' unidades', '', function () { abrir(l); },
+      { selo: { texto: l.pct + '%', cor: 'cinza' }, dica: dinheiro(l.valor) + '. ' + l.pct + '% das unidades baixadas no período' });
+  });
+}
+
+/** Dois cartões na mesma linha: um maior e um menor (D47). O que vier primeiro fica à esquerda. */
+function doisCartoes(primeiro, segundo, maiorPrimeiro) {
+  return el('div', { class: 'painel' }, [
+    el('div', { class: maiorPrimeiro ? 'maior' : 'menor' }, primeiro), el('div', { class: maiorPrimeiro ? 'menor' : 'maior' }, segundo)
+  ]);
+}
+
+/** Média com uma casa sempre ("7,0", "9,2"), para a coluna ficar alinhada (D31). */
+function umaCasa(n) { return numeroBR(Math.round(n * 10) / 10) + (Math.round(n * 10) % 10 === 0 ? ',0' : ''); }
+
+function nomeMotivo(m) { return m ? m.charAt(0).toUpperCase() + m.slice(1) : 'Sem motivo'; }
+
+/** Monta a caixa de filtros com "Gerar"; ao gerar chama montar(resultado). */
+function cartaoDeFiltros(campos, gerar, textoBotao) {
+  var botao = el('button', { type: 'button', class: 'botao principal' }, textoBotao || 'Gerar');
+  botao.addEventListener('click', function () { gravarComBotao(botao, gerar); });
+  // Filtros numa linha, com o botão no fim (D29).
+  return { elemento: el('section', { class: 'cartao nao-imprimir' }, [el('div', { class: 'barra-filtros' }, [el('div', { class: 'filtros' }, campos), botao])]), botao: botao };
+}
+
+/* ---------- Ferramentas e insumos ---------- */
+
+var filtroFerramentas = null;
+
+function relatorioFerramentas(area) {
+  if (!filtroFerramentas) filtroFerramentas = Object.assign(periodoPadrao(), { categoria_id: '', item_id: '' });
+  var ini = el('input', { type: 'date', value: filtroFerramentas.inicio });
+  var fim = el('input', { type: 'date', value: filtroFerramentas.fim });
+  var cat = seletor(opcoesCategorias(), filtroFerramentas.categoria_id);
+  var item = seletorItemDoRelatorio(filtroFerramentas.categoria_id, filtroFerramentas.item_id);
+  var campoItem = campo('Item', item);
+  // Ao trocar a categoria, a lista de itens passa a mostrar só os itens dela.
+  cat.addEventListener('change', function () {
+    var novo = seletorItemDoRelatorio(cat.value, '');
+    item.replaceWith(novo);
+    item = novo;
+  });
+  var resultado = el('div');
+  var filtros = cartaoDeFiltros([campo('De', ini), campo('Até', fim), campo('Categoria', cat), campoItem], function () {
+    filtroFerramentas = { inicio: ini.value, fim: fim.value, categoria_id: cat.value, item_id: item.value };
+    return chamar('gerarRelatorioFerramentas', filtroFerramentas).then(function (r) { mostrarFerramentas(resultado, r); });
+  });
+  area.innerHTML = '';
+  area.appendChild(filtros.elemento);
+  area.appendChild(resultado);
+  filtros.botao.click();
+}
+
+/** Lista de itens para o filtro: "Todos" e os itens ativos da categoria (ou de todas). */
+function seletorItemDoRelatorio(categoriaId, valorAtual) {
+  var itens = ativos('itens').filter(function (i) {
+    return !categoriaId || Number(i.categoria_id) === Number(categoriaId);
+  }).map(function (i) {
+    return { valor: i.id, texto: nomeDe('itens', i) };
+  }).sort(function (a, b) { return a.texto.localeCompare(b.texto); });
+  return seletor([{ valor: '', texto: 'Todos' }].concat(itens), valorAtual);
+}
+
+/** Desenho da D47: topo, faixa de números, quatro cartões e, embaixo, as tabelas. */
+function mostrarFerramentas(area, r) {
+  area.innerHTML = '';
+  var f = filtroFerramentas;
+  var periodo = dataBR(f.inicio) + ' a ' + dataBR(f.fim);
+  var filtros = 'categoria ' + ((buscarNaLista('categorias', f.categoria_id) || {}).nome || 'todas') +
+    ' · item ' + ((buscarNaLista('itens', f.item_id) || {}).descricao || 'todos');
+  // Filtros do relatório que valem também para a lista de registros de cada clique (D25).
+  var base = { inicio: f.inicio, fim: f.fim, categoria_id: f.categoria_id, item_id: f.item_id, regras_de_relatorio: true };
+  var motivos = motivosNaTela(r.por_motivo);
+  area.appendChild(cabecalhoDeImpressao('Relatório de ferramentas e insumos', periodo, filtros));
+  area.appendChild(topoDoRelatorio('De ' + periodo, r.inclui_simulado, filtros,
+    'Baixa = a ferramenta ou o insumo acabou, quebrou ou sumiu. Registros desfeitos (estornados) ficam fora.'));
+  area.appendChild(el('div', { class: 'quadros' }, quadrosDeFerramentas(r, base, periodo)));
+  if (r.total_baixas) graficosDeFerramentas(area, r, base, periodo, motivos);
+  else area.appendChild(el('section', { class: 'cartao' }, el('p', { class: 'dica' }, 'Nenhuma baixa no período. Mude as datas ou os filtros e clique em "Gerar".')));
+  tabelasDeFerramentas(area, r, base, motivos);
+  area.appendChild(comoLer([
+    'Custo por desgaste = R$ das baixas por desgaste. Perdas = R$ das baixas por quebra e por extravio. As % desses quadros e do gráfico "Valor por motivo" são sobre o valor (R$) de todas as baixas do período.',
+    'Média/mês, na tabela por item = baixas do período ÷ meses do período. Mês incompleto conta pela fração dos dias: 15 de 30 dias conta meio mês.',
+    '% na tabela por máquina = unidades daquele motivo ÷ todas as da máquina.',
+    'Ajustes de contagem = diferenças achadas ao contar a prateleira. Muitos ajustes para menos indicam ferramenta que saiu sem registro.'
+  ]));
+  if (comprasLigadas()) area.appendChild(cartaoTempos(r.tempos)); // os tempos dos pedidos fazem parte das compras (D18)
+}
+
+/** Faixa: Baixas, Valor, Custo por desgaste, Perdas, Categoria com maior perda e Máquina com mais gasto (D47). */
+function quadrosDeFerramentas(r, base, periodo) {
+  var abrir = function (extra, titulo) { return function () { verRegistros(base, extra, titulo + ' de ' + periodo); }; };
+  var desgaste = r.por_motivo.filter(function (l) { return l.motivo === 'desgaste'; })[0] || { valor: 0 };
+  var pctDesgaste = r.valor_baixas ? Math.round(desgaste.valor / r.valor_baixas * 100) : 0;
+  var categoria = r.categoria_maior_perda, maquina = maquinaComMaisGasto(r.por_maquina);
+  return quadrosDoTotal(r, abrir({}, 'Baixas')).concat([
+    quadroEmReais('Custo por desgaste', desgaste.valor, pctDesgaste + '% do valor', '', abrir({ motivo: 'desgaste' }, 'Baixas por desgaste')),
+    quadroEmReais('Perdas', r.perdas.valor, 'quebra + extravio, ' + r.perdas.pct + '%', '', null,
+      { dica: dinheiro(r.perdas.valor) + ' em ' + numeroBR(r.perdas.quantidade) + ' unidades, ' + r.perdas.pct + '% do valor' }),
+    categoria ? quadro('Categoria com maior perda', categoria.categoria, dinheiroInteiro(categoria.valor) + ' em quebra + extravio', 'texto', null,
+      { dica: categoria.categoria + ': ' + dinheiro(categoria.valor) }) : quadro('Categoria com maior perda', '—', 'nenhuma perda no período'),
+    maquina ? quadro('Máquina com mais gasto', maquina.maquina, dinheiroInteiro(maquina.valor), 'texto', abrir({ maquina_uso_id: maquina.maquina_uso_id }, 'Baixas na máquina ' + maquina.maquina),
+      { dica: maquina.maquina + ': ' + dinheiro(maquina.valor) }) : quadro('Máquina com mais gasto', '—', 'nenhuma baixa com máquina')
+  ]);
+}
+
+/** A máquina que soma mais R$. "Não identificada" não é uma máquina: fica de fora (aparece em "Gasto por máquina"). */
+function maquinaComMaisGasto(porMaquina) {
+  return porMaquina.filter(function (l) { return valorOuVazio(l.maquina_uso_id) !== null && l.valor > 0; })
+    .sort(function (a, b) { return b.valor - a.valor; })[0] || null;
+}
+
+function graficosDeFerramentas(area, r, base, periodo, motivos) {
+  var abrirMotivoNoMes = function (i, coluna) {
+    var mes = r.meses[i].mes, motivo = motivos[coluna - 1];
+    if (!motivo) { verRegistros(base, { mes: mes }, 'Baixas de ' + mesBR(mes)); return; }
+    verRegistros(base, { mes: mes, motivo: motivo }, 'Baixas por ' + motivo + ' em ' + mesBR(mes));
+  };
+  var fatias = naOrdemDosMotivos(r.por_motivo).map(function (l) {
+    return { nome: nomeMotivo(l.motivo), cor: CORES_MOTIVO[l.motivo] || '#94a0b0', valor: l.valor, abrir: function () {
+      verRegistros(base, { motivo: valorOuVazio(l.motivo) }, 'Baixas por ' + nomeMotivo(l.motivo).toLowerCase() + ' de ' + periodo);
+    } };
+  });
+  area.appendChild(doisCartoes(cartaoDaRosca('Valor por motivo', fatias, [numeroCurtoEmReais(r.valor_baixas), 'em baixas'], dinheiroInteiro),
+    cartaoTendencia(r.meses, motivos, abrirMotivoNoMes), false));
+  area.appendChild(doisCartoes(cartaoMesEMotivo(r.meses, motivos, abrirMotivoNoMes), cartaoGastoPorMaquina(r, base), true));
+}
+
+/** Colunas empilhadas por motivo, com o total de cada mês em cima (D27, D47). */
+function cartaoMesEMotivo(meses, motivos, aoClicar) {
+  var grafico = el('div', { class: 'grafico' });
+  desenharGrafico(grafico, 'colunas', linhasPorMotivo(meses, motivos), coresDosMotivos(motivos), true,
+    { total: true, meses: meses, aoClicar: aoClicar, descricao: 'Baixas por mês e motivo, em unidades' });
+  return el('section', { class: 'cartao' }, [el('h3', {}, 'Baixas por mês e motivo'), grafico, notaMesesIncompletos(meses)]);
+}
+
+var MAXIMO_DE_BARRAS = 8;
+
+/** Barras: as máquinas com mais R$ e a % do valor do período. Clicar abre os registros. As outras estão na tabela. */
+function cartaoGastoPorMaquina(r, base) {
+  var maquinas = r.por_maquina.filter(function (l) { return l.valor > 0; }).sort(function (a, b) { return b.valor - a.valor; });
+  var barras = maquinas.slice(0, MAXIMO_DE_BARRAS).map(function (l) {
+    var abrir = function () { verRegistros(base, { maquina_uso_id: valorOuVazio(l.maquina_uso_id) }, 'Baixas na máquina ' + l.maquina); };
+    return acionavelPeloTeclado(el('div', { class: 'barra-linha clicavel', onclick: abrir, title: dinheiro(l.valor) }, [
+      el('span', { class: 'barra-nome' }, l.maquina),
+      el('span', { class: 'barra-trilho' }, el('i', { style: 'width:' + (l.valor / maquinas[0].valor * 100).toFixed(1) + '%' })),
+      el('b', { class: 'barra-valor' }, dinheiroInteiro(l.valor) + ' · ' + Math.round(l.valor / r.valor_baixas * 100) + '%')
+    ]), abrir);
+  });
+  var resto = maquinas.length - barras.length;
+  return el('section', { class: 'cartao' }, [el('h3', {}, 'Gasto por máquina'),
+    barras.length ? el('div', { class: 'barras-html' }, barras) : el('p', { class: 'dica' }, 'Nenhuma baixa com valor no período.'),
+    resto > 0 ? el('p', { class: 'secundario' }, 'Mais ' + resto + ' na tabela abaixo.') : null]);
+}
+
+/** As tabelas, com os mesmos números de antes da D47. */
+function tabelasDeFerramentas(area, r, base, motivos) {
+  var nomesDosMotivos = motivos.map(nomeMotivo);
+  var numerosPorMotivo = function (m) { return motivos.map(function (motivo) { return m[motivo]; }); };
+  area.appendChild(el('section', { class: 'cartao' }, [el('h3', {}, 'Baixas por mês'), tabelaDeMeses(tabelaSimples(['Mês'].concat(nomesDosMotivos, ['Total']), r.meses.map(function (m) {
+    return [mesBR(m.mes) + (m.parcial ? '*' : '')].concat(numerosPorMotivo(m), [m.baixas]);
+  }), function (i) { verRegistros(base, { mes: r.meses[i].mes }, 'Baixas de ' + mesBR(r.meses[i].mes)); }), r.meses.length)]));
+  area.appendChild(el('section', { class: 'cartao' }, [el('h3', {}, 'Baixas por máquina'), tabelaPorMotivo(r.por_maquina, motivos, function (i) {
+    var l = r.por_maquina[i];
+    verRegistros(base, { maquina_uso_id: valorOuVazio(l.maquina_uso_id) }, 'Baixas na máquina ' + l.maquina);
+  })]));
+  var colunaDaMedia = motivos.length + 2; // Item, um por motivo, Total, Média/mês, R$
+  area.appendChild(cartaoTabela('Baixas por item', ['Item'].concat(nomesDosMotivos, ['Total', 'Média/mês', 'R$']), r.baixas_por_item.map(function (l) {
+    return [l.item + (l.codigo ? ' · ' + l.codigo : '')].concat(numerosPorMotivo(l.motivos), [l.quantidade, umaCasa(l.media_mes), dinheiro(l.valor)]);
+  }), function (i) {
+    var l = r.baixas_por_item[i];
+    verRegistros(base, { item_id: l.item_id }, 'Baixas de ' + l.item);
+  }, [colunaDaMedia]));
+  area.appendChild(cartaoTabela('Baixas por turno', ['Turno', 'Qtd', 'R$'], r.baixas_por_turno.map(function (l) { return [l.turno_texto, l.quantidade, dinheiro(l.valor)]; }), function (i) {
+    var l = r.baixas_por_turno[i];
+    verRegistros(base, { turno: valorOuVazio(l.turno) }, 'Baixas do turno: ' + l.turno_texto);
+  }));
+  if (r.ajustes.length) area.appendChild(cartaoAjustes(r.ajustes, function (mes) {
+    verRegistros(Object.assign({}, base, { tipo: 'AJUSTE' }), { mes: mes }, 'Ajustes de ' + mesBR(mes));
+  }));
+}
+
+function cartaoTempos(t) {
+  var tempo = function (media, n) { return media === null ? 'sem dados' : arred(media) + ' dias (' + n + ' itens de pedido)'; };
+  return el('section', { class: 'cartao' }, [
+    el('h3', {}, 'Tempos médios dos pedidos feitos no período'),
+    el('p', {}, 'Pedido até a aprovação: ' + tempo(t.aprovacao_media_dias, t.linhas_aprovacao)),
+    el('p', {}, 'Aprovação até a primeira entrega: ' + tempo(t.primeira_entrega_media_dias, t.linhas_primeira_entrega)),
+    el('p', {}, 'Pedido até a entrega completa: ' + tempo(t.completo_media_dias, t.linhas_completo))
+  ]);
+}
+
+/**
+ * Tendência de cada motivo (D31), no relatório e no Início: as colunas empilhadas mostram o total, mas escondem
+ * se a quebra sobe. Sem números nos pontos: as linhas andam juntas e eles se sobrepõem; aparecem ao passar o mouse.
+ */
+function cartaoTendencia(meses, motivos, aoClicar) {
+  var grafico = el('div', { class: 'grafico' });
+  desenharGrafico(grafico, 'linha', linhasPorMotivo(meses, motivos), coresDosMotivos(motivos), false,
+    { meses: meses, aoClicar: aoClicar, descricao: 'Tendência de cada motivo, em unidades por mês' });
+  return el('section', { class: 'cartao' }, [el('h3', {}, 'Tendência de cada motivo'),
+    el('p', { class: 'secundario' }, 'Unidades baixadas por mês.'), grafico, notaMesesIncompletos(meses)]);
+}
+
+/** Os dados dos gráficos de meses: [['Mês', 'Desgaste', ...], ['2026-09', 3, ...], ...]. */
+function linhasPorMotivo(meses, motivos) {
+  return [['Mês'].concat(motivos.map(nomeMotivo))].concat(meses.map(function (m) {
+    return [m.mes].concat(motivos.map(function (motivo) { return m[motivo]; }));
+  }));
+}
+
+/** Ajustes de contagem por mês (D23): muitos ajustes para menos indicam baixa que não foi registrada. */
+function cartaoAjustes(ajustes, aoClicarMes) {
+  var cartao = el('section', { class: 'cartao' }, [el('h3', {}, 'Ajustes de contagem'), tabelaDeMeses(tabelaSimples(['Mês', '+ Qtd', '+ R$', '− Qtd', '− R$'], ajustes.map(function (l) {
+    return [mesBR(l.mes), l.mais_qtd, dinheiro(l.mais_valor), l.menos_qtd, dinheiro(l.menos_valor)];
+  }), aoClicarMes ? function (i) { aoClicarMes(ajustes[i].mes); } : null, [2]), ajustes.length)]);
+  cartao.insertBefore(el('p', { class: 'secundario' }, 'Diferenças achadas nas contagens (sem a carga inicial). ' +
+    'Muitos ajustes para menos indicam ferramenta que saiu sem registro.'), cartao.children[1]);
+  return cartao;
+}
+
+/* ---------- Máquinas ---------- */
+
+var filtroMaquinas = null;
+
+function relatorioMaquinas(area) {
+  if (!filtroMaquinas) filtroMaquinas = Object.assign(periodoPadrao(), { setor: '', maquina_id: '' });
+  var ini = el('input', { type: 'date', value: filtroMaquinas.inicio });
+  var fim = el('input', { type: 'date', value: filtroMaquinas.fim });
+  var setor = seletor([{ valor: '', texto: 'Todos' }].concat(App.dados.setores.map(function (s) { return { valor: s, texto: s }; })), filtroMaquinas.setor);
+  var maquina = seletorMaquinaDoRelatorio(filtroMaquinas.setor, filtroMaquinas.maquina_id);
+  var campoMaquina = campo('Máquina', maquina);
+  setor.addEventListener('change', function () {
+    var nova = seletorMaquinaDoRelatorio(setor.value, '');
+    maquina.replaceWith(nova);
+    maquina = nova;
+  });
+  var resultado = el('div');
+  var filtros = cartaoDeFiltros([campo('De', ini), campo('Até', fim), campo('Setor', setor), campoMaquina], function () {
+    filtroMaquinas = { inicio: ini.value, fim: fim.value, setor: setor.value, maquina_id: maquina.value };
+    return chamar('gerarRelatorioMaquinas', filtroMaquinas).then(function (r) { mostrarMaquinas(resultado, r); });
+  });
+  area.innerHTML = '';
+  area.appendChild(filtros.elemento);
+  area.appendChild(resultado);
+  filtros.botao.click();
+}
+
+function seletorMaquinaDoRelatorio(setor, valorAtual) {
+  var maquinas = ativos('maquinas').filter(function (m) { return !setor || m.setor === setor; })
+    .map(function (m) { return { valor: m.id, texto: m.titulo }; })
+    .sort(function (a, b) { return String(a.texto).localeCompare(String(b.texto)); });
+  return seletor([{ valor: '', texto: 'Todas' }].concat(maquinas), valorAtual);
+}
+
+function mostrarMaquinas(area, r) {
+  area.innerHTML = '';
+  var f = filtroMaquinas;
+  var periodo = dataBR(f.inicio) + ' a ' + dataBR(f.fim);
+  var filtros = 'setor ' + (f.setor || 'todos') + ' · máquina ' + ((buscarNaLista('maquinas', f.maquina_id) || {}).titulo || 'todas');
+  // Os filtros do relatório valem pela máquina de uso, como nos números (D25).
+  var base = { inicio: f.inicio, fim: f.fim, setor_uso: f.setor, regras_de_relatorio: true };
+  if (f.maquina_id) base.maquina_uso_id = f.maquina_id;
+  area.appendChild(cabecalhoDeImpressao('Relatório de máquinas', periodo, filtros));
+  area.appendChild(topoDoRelatorio('De ' + periodo, r.inclui_simulado, filtros,
+    'Cada baixa conta para a máquina onde a ferramenta ou o insumo estava sendo usado.'));
+  var totais = quadrosDoTotal(r, function () { verRegistros(base, {}, 'Baixas de ' + periodo); });
+  area.appendChild(el('div', { class: 'quadros' }, totais.concat(quadrosPorMotivo(r.por_motivo, function (l) {
+    verRegistros(base, { motivo: valorOuVazio(l.motivo) }, 'Baixas por ' + nomeMotivo(l.motivo).toLowerCase());
+  }))));
+  var motivos = motivosNaTela(r.por_motivo);
+  // Clique num pedaço da barra: aquele motivo naquela máquina; no total ou na tabela: a máquina toda.
+  var abrirMotivoDaMaquina = function (i, coluna) {
+    var l = r.por_maquina[i], motivo = motivos[coluna - 1];
+    if (!motivo) { abrirMaquina(i); return; }
+    verRegistros(base, { maquina_uso_id: valorOuVazio(l.maquina_uso_id), motivo: motivo }, nomeMotivo(motivo) + ' na máquina ' + l.maquina);
+  };
+  var abrirMaquina = function (i) {
+    var l = r.por_maquina[i];
+    verRegistros(base, { maquina_uso_id: valorOuVazio(l.maquina_uso_id) }, 'Baixas na máquina ' + l.maquina);
+  };
+  var grafico = el('div', { class: 'grafico' });
+  var cartaoMaquina = el('section', { class: 'cartao' }, [el('h3', {}, 'Baixas por máquina'), r.por_maquina.length ? grafico : null,
+    tabelaPorMotivo(r.por_maquina, motivos, abrirMaquina)]);
+  area.appendChild(cartaoMaquina);
+  if (r.por_maquina.length) {
+    desenharGrafico(grafico, 'barras', [['Máquina'].concat(motivos.map(nomeMotivo))].concat(r.por_maquina.slice(0, 12).map(function (l) {
+      return [String(l.maquina)].concat(motivos.map(function (m) { return l.motivos[m]; }));
+    })), coresDosMotivos(motivos), true, { numeros: true, total: true, aoClicar: abrirMotivoDaMaquina });
+  }
+  area.appendChild(ladoALado([
+    cartaoTabela('Baixas por categoria', ['Categoria', 'Qtd', 'R$'], r.por_categoria.map(function (l) { return [l.categoria, l.quantidade, dinheiro(l.valor)]; }), function (i) {
+      var l = r.por_categoria[i];
+      verRegistros(base, { categoria_id: valorOuVazio(l.categoria_id) }, 'Baixas de ' + l.categoria);
+    }),
+    cartaoTabela('Baixas por turno', ['Turno', 'Qtd', 'R$'], r.por_turno.map(function (l) { return [l.turno_texto, l.quantidade, dinheiro(l.valor)]; }), function (i) {
+      var l = r.por_turno[i];
+      verRegistros(base, { turno: valorOuVazio(l.turno) }, 'Baixas do turno: ' + l.turno_texto);
+    })
+  ]));
+  area.appendChild(comoLer([
+    'Máquina = onde a ferramenta estava sendo usada quando acabou. "Não identificada" = baixa sem essa informação.',
+    '% na tabela por máquina = unidades daquele motivo ÷ todas as unidades baixadas na máquina.',
+    '% nos quadros de motivo = unidades daquele motivo ÷ todas as unidades baixadas no período.'
+  ]));
+}
+
+/* ---------- Comparar anos (D28) ---------- */
+
+var filtroAnos = null;
+var NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+function relatorioAnos(area) {
+  var anoHoje = new Date().getFullYear();
+  if (!filtroAnos) filtroAnos = { ano: anoHoje, ano_comparado: anoHoje - 1, medida: 'unidades', categoria_id: '', item_id: '', anos: [anoHoje, anoHoje - 1] };
+  var ano = seletor(opcoesDeAnos(filtroAnos.anos), filtroAnos.ano);
+  var comparado = seletor(opcoesDeAnos(filtroAnos.anos), filtroAnos.ano_comparado);
+  var medida = seletor([{ valor: 'unidades', texto: 'Unidades' }, { valor: 'reais', texto: 'R$' }], filtroAnos.medida);
+  var cat = seletor(opcoesCategorias(), filtroAnos.categoria_id);
+  var item = seletorItemDoRelatorio(filtroAnos.categoria_id, filtroAnos.item_id);
+  cat.addEventListener('change', function () {
+    var novo = seletorItemDoRelatorio(cat.value, '');
+    item.replaceWith(novo);
+    item = novo;
+  });
+  var resultado = el('div');
+  var filtros = cartaoDeFiltros([campo('Ano', ano), campo('Comparar com', comparado), campo('Medida', medida), campo('Categoria', cat), campo('Item', item)], function () {
+    var pedido = { ano: ano.value, ano_comparado: comparado.value, medida: medida.value, categoria_id: cat.value, item_id: item.value };
+    return chamar('compararAnos', pedido).then(function (r) {
+      filtroAnos = Object.assign(pedido, { ano: r.ano, ano_comparado: r.comparado, anos: anosDaEscolha(r) });
+      // Os anos com dados só são conhecidos depois da primeira resposta: refaz as duas listas.
+      trocarOpcoes(ano, opcoesDeAnos(filtroAnos.anos), r.ano);
+      trocarOpcoes(comparado, opcoesDeAnos(filtroAnos.anos), r.comparado);
+      mostrarAnos(resultado, r, filtroAnos);
+    });
+  });
+  area.innerHTML = '';
+  area.appendChild(filtros.elemento);
+  area.appendChild(resultado);
+  filtros.botao.click();
+}
+
+/** Os anos com dados e, se faltar, o ano comparado (o anterior ao primeiro, quando só há um ano). */
+function anosDaEscolha(r) {
+  var anos = r.anos.slice();
+  if (anos.indexOf(r.comparado) < 0) anos.push(r.comparado);
+  return anos.sort(function (a, b) { return b - a; });
+}
+
+function opcoesDeAnos(anos) { return anos.map(function (a) { return { valor: a, texto: String(a) }; }); }
+
+function trocarOpcoes(select, opcoes, valor) {
+  select.innerHTML = '';
+  opcoes.forEach(function (o) {
+    var op = el('option', { value: o.valor }, o.texto);
+    if (String(o.valor) === String(valor)) op.selected = true;
+    select.appendChild(op);
+  });
+}
+
+function mostrarAnos(area, r, f) {
+  area.innerHTML = '';
+  var emReais = r.medida === 'reais';
+  var valor = function (v) { return v === null ? '—' : (emReais ? dinheiro(v) : numeroBR(v)); };
+  var porcento = function (v) {
+    if (v === null) return '—';
+    var partes = Math.abs(v).toFixed(1).split('.'); // sempre uma casa, para a coluna ficar alinhada
+    var inteiro = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (v > 0 ? '+' : v < 0 ? '−' : '') + inteiro + ',' + partes[1] + '%';
+  };
+  // Um dos anos começa no meio porque os registros começam nele: a comparação não vale para o ano inteiro.
+  var anoIncompleto = [r.ano, r.comparado].filter(function (a) { return r.dados_desde > a + '-01-01' && r.dados_desde.slice(0, 4) === String(a); })[0];
+  var filtros = 'medida ' + (emReais ? 'R$' : 'unidades') + ' · categoria ' + ((buscarNaLista('categorias', f.categoria_id) || {}).nome || 'todas') +
+    ' · item ' + ((buscarNaLista('itens', f.item_id) || {}).descricao || 'todos');
+  var titulo = r.ano + ' comparado com ' + r.comparado;
+  // Filtros do relatório que valem para a lista de registros de cada clique (D25).
+  var base = { categoria_id: f.categoria_id, item_id: f.item_id, regras_de_relatorio: true };
+  var abrirMes = function (anoClicado, mm) {
+    var fim = new Date(anoClicado, Number(mm), 0).getDate();
+    verRegistros(base, { inicio: anoClicado + '-' + mm + '-01', fim: anoClicado + '-' + mm + '-' + fim, mes: anoClicado + '-' + mm },
+      'Baixas de ' + NOMES_MES[Number(mm) - 1] + ' de ' + anoClicado);
+  };
+  var abrirAcumulado = function (anoClicado, ate) {
+    verRegistros(base, { inicio: anoClicado + '-01-01', fim: ate }, 'Baixas de 01/01 a ' + dataBR(ate).slice(0, 5) + ' de ' + anoClicado);
+  };
+  var ac = r.acumulado;
+  area.appendChild(cabecalhoDeImpressao('Comparar anos', titulo, filtros));
+  area.appendChild(topoDoRelatorio('Baixas de ' + titulo, r.inclui_simulado, filtros, '',
+    anoIncompleto ? el('p', { class: 'alerta' }, 'Os registros começam em ' + dataBR(r.dados_desde) + ': ' + anoIncompleto +
+      ' não tem os meses de antes disso, e a variação não vale para o ano inteiro.') : null));
+  var quadroDoPeriodo = function (texto, v, abrir) { return emReais ? quadroEmReais(texto, v, 'em baixas', '', abrir) : quadro(texto, numeroBR(v), 'unidades', '', abrir); };
+  area.appendChild(el('div', { class: 'quadros' }, [
+    quadroDoPeriodo('Até ' + dataBR(ac.ate).slice(0, 5) + ' de ' + r.ano, ac.a, function () { abrirAcumulado(r.ano, ac.ate); }),
+    quadroDoPeriodo('Mesmo período de ' + r.comparado, ac.b, function () { abrirAcumulado(r.comparado, ac.ate_comparado); }),
+    // Número vermelho quando as baixas sobem e verde quando caem, como o selo do Início (D33).
+    quadro('Variação', porcento(ac.variacao), ac.variacao === null ? 'sem baixas para comparar' : (ac.diferenca > 0 ? 'a mais' : 'a menos') + ' que em ' + r.comparado,
+      ac.variacao === null || !ac.diferenca ? '' : (ac.diferenca > 0 ? 'vermelho' : 'verde'))
+  ]));
+
+  var cartao = el('section', { class: 'cartao' }, el('h3', {}, 'Baixas por mês' + (emReais ? ' (R$)' : '')));
+  var grafico = el('div', { class: 'grafico' });
+  cartao.appendChild(grafico);
+  // Uma linha por ano no mesmo eixo: o ano em azul, mais grossa e com os números; o comparado em cinza (D28).
+  desenharGrafico(grafico, 'linha', [['Mês', String(r.ano), String(r.comparado)]].concat(r.meses.map(function (l) {
+    return [NOMES_MES_CURTO[Number(l.mes) - 1] + (l.parcial ? '*' : ''), l.a, l.b];
+  })), [COR_MES_ATUAL, COR_MES_PASSADO], false, {
+    numeros: true, seriesComNumero: [1], series: { 0: { lineWidth: 3 }, 1: { lineWidth: 2, tracejada: true } },
+    formatarNumero: emReais ? numeroCurtoEmReais : null, formatarDica: emReais ? dinheiro : numeroBR,
+    aoClicar: function (i, coluna) { abrirMes(coluna === 2 ? r.comparado : r.ano, r.meses[i].mes); }
+  });
+  var parcial = r.meses.filter(function (l) { return l.parcial; })[0];
+  if (parcial) {
+    cartao.appendChild(el('p', { class: 'secundario' }, '* mês incompleto: ' + NOMES_MES_CURTO[Number(parcial.mes) - 1] + '/' + String(r.ano).slice(2) +
+      ' (01/' + parcial.mes + ' a ' + dataBR(ac.ate).slice(0, 5) + '); o de ' + r.comparado + ' conta o mês inteiro.'));
+  }
+  cartao.appendChild(tabelaSimples(['Mês', String(r.ano), String(r.comparado), 'Diferença', '%'], r.meses.map(function (l) {
+    return [NOMES_MES[Number(l.mes) - 1] + (l.parcial ? '*' : ''), valor(l.a), valor(l.b), l.diferenca === null ? '—' : (l.diferenca > 0 ? '+' : l.diferenca < 0 ? '−' : '') + valor(Math.abs(l.diferenca)), porcento(l.variacao)];
+  }), function (i) {
+    var l = r.meses[i];
+    abrirMes(l.a === null ? r.comparado : r.ano, l.mes);
+  }, [1, 2, 3]));
+  area.appendChild(cartao);
+  // O que mudou (D36): mesmo período dos quadros, então as linhas somam o que está neles.
+  var oQueMudou = function (tituloDaTabela, coluna, linhas, nome, filtroDaLinha) {
+    return cartaoTabela(tituloDaTabela, [coluna, String(r.ano), String(r.comparado), '%'], linhas.map(function (l) {
+      return [nome(l), valor(l.a), valor(l.b), porcento(l.variacao)];
+    }), function (i) {
+      var l = linhas[i];
+      var noAno = l.a > 0; // sem baixa no ano escolhido, abre as do comparado
+      verRegistros(base, Object.assign({ inicio: (noAno ? r.ano : r.comparado) + '-01-01', fim: noAno ? ac.ate : ac.ate_comparado }, filtroDaLinha(l)),
+        nome(l) + ' em ' + (noAno ? r.ano : r.comparado));
+    }, [1, 2]);
+  };
+  var ateODia = ', 01/01 a ' + dataBR(ac.ate).slice(0, 5);
+  area.appendChild(ladoALado([
+    oQueMudou('Por motivo' + ateODia, 'Motivo', naOrdemDosMotivos(r.por_motivo), function (l) { return nomeMotivo(l.motivo); }, function (l) { return { motivo: valorOuVazio(l.motivo) }; }),
+    oQueMudou('Por categoria' + ateODia, 'Categoria', r.por_categoria, function (l) { return l.categoria; }, function (l) { return { categoria_id: valorOuVazio(l.categoria_id) }; })
+  ]));
+  area.appendChild(comoLer([
+    'Variação % = (ano − ano comparado) ÷ ano comparado. Sem % quando o ano comparado não teve baixa.',
+    'Os quadros e as tabelas por motivo e por categoria comparam o mesmo período nos dois anos. O gráfico e a tabela de meses mostram os meses inteiros; o mês de hoje ainda está em andamento.'
+  ]));
+}
+
+/** Número curto em cima do ponto, em R$: "R$ 8,9 mil" ou "R$ 950". */
+function numeroCurtoEmReais(v) {
+  if (v >= 1000) return 'R$ ' + (Math.round(v / 100) / 10).toFixed(1).replace('.', ',') + ' mil';
+  return 'R$ ' + Math.round(v);
+}
+</script>

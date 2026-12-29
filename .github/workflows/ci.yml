@@ -1,0 +1,27 @@
+# Roda a cada pull request e a cada push na main.
+# Se algum passo falhar, o PR fica com um X vermelho e não deve entrar.
+# Para ver o resultado pelo celular: abra o PR e toque em "Checks".
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # Inclui tests/repositorio.test.js, que barra planilhas, .clasp.json e .env.
+      - name: Testes (npm test)
+        run: npm test

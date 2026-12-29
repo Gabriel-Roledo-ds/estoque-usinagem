@@ -1,0 +1,488 @@
+<script>
+/**
+ * Graficos.html
+ * Os gráficos do app, desenhados em SVG, sem biblioteca (D45).
+ *
+ * Caminho: a tela chama desenharGrafico -> montarGrafico faz as contas e devolve o desenho em texto (SVG)
+ * -> o texto entra na página -> ligarMouse cuida do clique e do valor ao passar o mouse.
+ * montarGrafico e tudo o que ela usa são contas puras: dá para testar sem navegador (tests/t29-graficos.test.js).
+ *
+ * Medidas em pixels. No SVG, y cresce para baixo: o zero do gráfico fica embaixo, com y grande.
+ */
+var ALTURA_DO_GRAFICO = 270;
+var ALTURA_NO_CELULAR = 215;
+var ALTURA_NO_PAPEL = 185;             // no PDF, mais baixos: cabem mais na folha
+var TAMANHO_DA_ROSCA = 210;
+var TAMANHO_DA_ROSCA_NO_PAPEL = 130;
+var LARGURA_DE_CELULAR = 500;
+var MARGENS = { topo: 22, direita: 24, baixo: 26 }; // a da esquerda depende dos números do eixo
+var LARGURA_DO_ROTULO = 46;            // espaço de um rótulo de mês ("jan/25") embaixo do gráfico
+var LARGURA_DE_LETRA = 6.6;            // largura média de um caractere, para saber se o texto cabe
+var MAXIMO_COM_TODOS_OS_NUMEROS = 12;  // até 12 meses, número em tudo; acima, só o que cabe (D27)
+var DISTANCIA_DO_CLIQUE = 30;          // clique até 30 px acima ou abaixo de uma linha vale como clique nela
+var NOMES_MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/**
+ * Desenha um gráfico dentro de "elemento". tipo: 'linha', 'colunas', 'barras' (deitadas) ou 'rosca'.
+ * linhas = [['Mês', 'Série 1', ...], ['2026-09', 3, ...], ...]; null = sem valor (a linha para ali).
+ * cores = uma por série (na rosca, uma por fatia). empilhado: um pedaço por série na mesma coluna ou barra.
+ * opcoes (todas opcionais):
+ *   numeros: true mostra o valor em cada barra, coluna ou ponto; com mais de 12 linhas, só o que cabe (D27);
+ *   total: true mostra o total em cima da coluna ou no fim da barra;
+ *   meses: [{mes: 'aaaa-mm', parcial}]: a primeira coluna vira o rótulo curto de cada mês, com "*" se incompleto;
+ *   seriesComNumero: [1]: só essas colunas de "linhas" ganham número;
+ *   formatarNumero(v): o texto do número no gráfico; formatarDica(v): o texto ao passar o mouse;
+ *   series: {0: {lineWidth, tracejada, area, pontoFinal}}: aparência de cada linha;
+ *   passoDosRotulos: 5 mostra um rótulo a cada 5; centro: ['607', 'unidades'] no meio da rosca;
+ *   altura: em pixels, no computador; descricao: texto para leitor de tela;
+ *   aoClicar(linha, coluna): posição em "linhas" (linha 0 = a primeira de dados); no total, a coluna depois da última série.
+ * Devolve uma Promise: true se o gráfico apareceu.
+ */
+function desenharGrafico(elemento, tipo, linhas, cores, empilhado, opcoes) {
+  opcoes = opcoes || {};
+  // O "then" espera o cartão entrar na página: a largura do desenho é a do cartão.
+  return Promise.resolve().then(function () {
+    var desenhar = function () {
+      opcoes.noPapel = !!(window.matchMedia && window.matchMedia('print').matches);
+      var desenho = montarGrafico(tipo, linhas, cores, empilhado, opcoes, elemento.clientWidth || 600);
+      elemento.innerHTML = desenho.legenda + desenho.svg;
+      ligarMouse(elemento, desenho, opcoes);
+    };
+    desenhar();
+    GRAFICOS_NA_TELA.push({ elemento: elemento, desenhar: desenhar });
+    return true;
+  }).catch(function (erro) {
+    if (window.console) console.error(erro);
+    elemento.classList.add('oculto');
+    return false;
+  });
+}
+
+/* ---------- Redesenhar: ao imprimir (D25) e ao mudar o tamanho da janela ---------- */
+
+var GRAFICOS_NA_TELA = [];
+function redesenharGraficos() {
+  GRAFICOS_NA_TELA = GRAFICOS_NA_TELA.filter(function (g) { return document.body.contains(g.elemento); });
+  GRAFICOS_NA_TELA.forEach(function (g) { g.desenhar(); });
+}
+['beforeprint', 'afterprint', 'resize'].forEach(function (evento) { window.addEventListener(evento, redesenharGraficos); });
+if (window.matchMedia) window.matchMedia('print').addEventListener('change', redesenharGraficos);
+
+/* ---------- Montar o desenho (contas puras) ---------- */
+
+/**
+ * Devolve {legenda, svg, altura, nomes, cores, valores, rotulos, pontos, tipo}.
+ * Os campos depois de svg servem para o mouse: valores[linha][série], rotulos[linha], pontos[linha][série] = y.
+ */
+function montarGrafico(tipo, linhas, cores, empilhado, opcoes, largura) {
+  var g = {
+    tipo: tipo, cores: cores, opcoes: opcoes || {}, empilhado: !!empilhado, largura: largura,
+    altura: alturaDoGrafico(opcoes || {}, largura),
+    nomes: linhas[0].slice(1),
+    rotulos: linhas.slice(1).map(function (l) { return String(l[0]); }),
+    valores: linhas.slice(1).map(function (l) { return l.slice(1); }),
+    pontos: []
+  };
+  var corpo;
+  if (tipo === 'rosca') corpo = corpoDaRosca(g);
+  else if (tipo === 'barras') corpo = corpoDasBarras(g);
+  else corpo = corpoComEixos(g);
+  g.legenda = tipo !== 'rosca' && g.nomes.length > 1 ? legendaDoGrafico(g.nomes, cores) : '';
+  g.svg = '<svg viewBox="0 0 ' + g.largura + ' ' + g.altura + '" width="' + g.largura + '" height="' + g.altura + '" role="img" aria-label="' +
+    escaparTexto(g.opcoes.descricao || 'Gráfico: ' + g.nomes.join(', ')) + '">' + corpo + '</svg>';
+  return g;
+}
+
+function alturaDoGrafico(opcoes, largura) {
+  if (opcoes.noPapel) return ALTURA_NO_PAPEL;
+  return largura < LARGURA_DE_CELULAR ? ALTURA_NO_CELULAR : opcoes.altura || ALTURA_DO_GRAFICO;
+}
+
+/** Texto seguro dentro do SVG: "<" e "&" de um cadastro nunca viram código. */
+function escaparTexto(texto) {
+  return String(texto).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function textoSvg(x, y, conteudo, classe, ancora, extra) {
+  return '<text x="' + arredondar(x) + '" y="' + arredondar(y) + '" class="' + (classe || '') + '" text-anchor="' + (ancora || 'middle') + '"' +
+    (extra || '') + '>' + escaparTexto(conteudo) + '</text>';
+}
+
+/** Uma casa basta: o desenho não muda e o texto fica curto. */
+function arredondar(v) { return Math.round(v * 10) / 10; }
+
+function legendaDoGrafico(nomes, cores) {
+  return '<div class="legenda-grafico">' + nomes.map(function (nome, k) {
+    return '<span><i class="ponto-cor" style="background:' + cores[k] + '"></i>' + escaparTexto(nome) + '</span>';
+  }).join('') + '</div>';
+}
+
+function larguraDoTexto(texto) { return String(texto).length * LARGURA_DE_LETRA; }
+
+function formatarNoGrafico(g, v) { return g.opcoes.formatarNumero ? g.opcoes.formatarNumero(v) : numeroBR(v); }
+
+function somaDaLinha(valores) { return valores.reduce(function (soma, v) { return soma + (Number(v) || 0); }, 0); }
+
+/* ---------- Eixos, linha e colunas ---------- */
+
+/** De quanto em quanto o eixo marca: 1, 2, 5, 10, 20, 50... com umas 4 marcas. Nunca menos que 1. */
+function passoDoEixo(maior) {
+  var minimo = Math.max(1, maior / 4);
+  var base = Math.pow(10, Math.floor(Math.log10(minimo) + 1e-9));
+  return [1, 2, 5, 10].map(function (n) { return n * base; }).filter(function (p) { return p >= minimo - 1e-9; })[0];
+}
+
+function corpoComEixos(g) {
+  var maior = 0;
+  g.valores.forEach(function (l) { maior = Math.max(maior, g.empilhado ? somaDaLinha(l) : Math.max.apply(null, l.map(Number))); });
+  var passo = passoDoEixo(maior);
+  var topo = Math.max(passo, Math.ceil(maior / passo - 1e-9) * passo);
+  g.esquerda = Math.max(30, larguraDoTexto(numeroBR(topo)) + 12);
+  g.passo = (g.largura - g.esquerda - MARGENS.direita) / Math.max(1, g.valores.length); // largura de cada mês
+  var util = g.altura - MARGENS.topo - MARGENS.baixo;
+  g.x = function (i) { return g.esquerda + g.passo * (i + 0.5); };            // meio do mês i
+  g.y = function (v) { return MARGENS.topo + util * (1 - v / topo); };        // altura do valor v
+  return gradeDoEixo(g, topo, passo) + faixas(g) + rotulosDeBaixo(g) + (g.tipo === 'linha' ? desenhoDasLinhas(g) : desenhoDasColunas(g));
+}
+
+function gradeDoEixo(g, topo, passo) {
+  var partes = [];
+  for (var v = 0; v <= topo + 1e-9; v += passo) {
+    var y = arredondar(g.y(v));
+    partes.push('<line class="grade" x1="' + arredondar(g.esquerda) + '" x2="' + (g.largura - 6) + '" y1="' + y + '" y2="' + y + '"/>' +
+      textoSvg(g.esquerda - 8, y + 4, numeroBR(v), 'eixo', 'end'));
+  }
+  return partes.join('');
+}
+
+/** Uma faixa invisível por mês, de cima a baixo: é onde o mouse mostra os valores. */
+function faixas(g) {
+  return g.valores.map(function (l, i) {
+    return '<rect class="faixa" data-linha="' + i + '" x="' + arredondar(g.esquerda + g.passo * i) + '" y="0" width="' + arredondar(g.passo) + '" height="' + (g.altura - MARGENS.baixo) + '"/>';
+  }).join('');
+}
+
+/** Rótulos embaixo: só os que cabem inteiros. Um rótulo de mês leva o ano no primeiro de cada ano (D27). */
+function rotulosDeBaixo(g) {
+  var area = g.largura - g.esquerda - MARGENS.direita;
+  var cabem = Math.max(2, Math.floor(area / LARGURA_DO_ROTULO));
+  var passo = Math.max(g.opcoes.passoDosRotulos || 1, Math.ceil(g.valores.length / cabem));
+  var textos = g.opcoes.meses ? rotulosDosMeses(g.opcoes.meses, passo) : g.rotulos;
+  // Ao passar o mouse, o mês aparece sempre com o ano.
+  if (g.opcoes.meses) g.rotulos = g.opcoes.meses.map(function (m) { return rotuloDoMes(m.mes, true, m.parcial); });
+  return textos.map(function (t, i) { return i % passo ? '' : textoSvg(g.x(i), g.altura - 7, t, 'eixo'); }).join('');
+}
+
+/** "2025-02" -> "fev" ou, com o ano, "fev/25"; "*" no fim quando o mês está incompleto. */
+function rotuloDoMes(mes, comAno, parcial) {
+  var p = String(mes).split('-');
+  return NOMES_MES_CURTO[Number(p[1]) - 1] + (comAno ? '/' + p[0].slice(2) : '') + (parcial ? '*' : '');
+}
+
+/** O primeiro rótulo mostrado de cada ano leva o ano ("jan/25"); os outros não ("fev"). */
+function rotulosDosMeses(meses, passo) {
+  var umAnoSo = meses.length && meses[0].mes.slice(0, 4) === meses[meses.length - 1].mes.slice(0, 4);
+  var ultimoAno = umAnoSo ? meses[0].mes.slice(0, 4) : ''; // tudo no mesmo ano: o título já diz qual é
+  return meses.map(function (m, i) {
+    var ano = m.mes.slice(0, 4);
+    var comAno = i % passo === 0 && ano !== ultimoAno;
+    if (comAno) ultimoAno = ano;
+    return rotuloDoMes(m.mes, comAno, m.parcial);
+  });
+}
+
+function desenhoDasLinhas(g) {
+  var alturas = g.valores.map(function (l) { return l.map(function (v) { return v === null || v === undefined ? null : g.y(v); }); });
+  g.pontos = alturas;
+  var partes = [], numeros = [];
+  // De trás para a frente: a primeira série, a principal, fica por cima.
+  for (var k = g.nomes.length - 1; k >= 0; k--) {
+    partes.push(umaLinha(g, k));
+    numeros.push(numerosDaLinha(g, k));
+  }
+  return partes.join('') + numeros.join('');
+}
+
+/** Pedaços contínuos da série k: [[{x, y}, ...], ...]. Um null no meio corta a linha. */
+function trechosDaLinha(g, k) {
+  var trechos = [[]];
+  g.pontos.forEach(function (l, i) {
+    if (l[k] === null) { trechos.push([]); return; }
+    trechos[trechos.length - 1].push({ x: arredondar(g.x(i)), y: arredondar(l[k]) });
+  });
+  return trechos.filter(function (t) { return t.length; });
+}
+
+function umaLinha(g, k) {
+  var jeito = (g.opcoes.series || {})[k] || {};
+  var cor = g.cores[k];
+  var trechos = trechosDaLinha(g, k);
+  var desenho = trechos.map(function (t) {
+    var pontos = t.map(function (p) { return p.x + ',' + p.y; }).join(' ');
+    if (t.length === 1) return bolinha(t[0], cor); // um mês só: sem isto, não apareceria nada
+    var area = jeito.area ? '<polygon fill="' + cor + '" fill-opacity=".16" points="' + t[0].x + ',' + arredondar(g.y(0)) + ' ' + pontos + ' ' + t[t.length - 1].x + ',' + arredondar(g.y(0)) + '"/>' : '';
+    return area + '<polyline fill="none" stroke="' + cor + '" stroke-width="' + (jeito.lineWidth || 2.6) + '" stroke-linejoin="round" stroke-linecap="round"' +
+      (jeito.tracejada ? ' stroke-dasharray="5 5"' : '') + ' points="' + pontos + '"/>';
+  }).join('');
+  var ultimo = trechos.length ? trechos[trechos.length - 1].slice(-1)[0] : null;
+  return desenho + (jeito.pontoFinal && ultimo ? bolinha(ultimo, cor) : '');
+}
+
+function bolinha(p, cor) { return '<circle cx="' + p.x + '" cy="' + p.y + '" r="4.5" fill="' + cor + '" stroke="#fff" stroke-width="2"/>'; }
+
+/** Os números da linha k: todos, se couberem; se não, só o último, o maior e o menor (D27). */
+function numerosDaLinha(g, k) {
+  var o = g.opcoes;
+  if (!o.numeros || (o.seriesComNumero && o.seriesComNumero.indexOf(k + 1) < 0)) return '';
+  var valores = g.valores.map(function (l) { return l[k]; });
+  var textos = valores.map(function (v) { return v ? formatarNoGrafico(g, v) : ''; }); // zero fica sem número
+  var marcados = cabemTodos(g, textos) ? null : destaquesDosValores(valores);
+  return textos.map(function (t, i) {
+    if (!t || (marcados && !marcados[i])) return '';
+    var meia = larguraDoTexto(t) / 2;
+    var x = Math.min(Math.max(g.x(i), meia), g.largura - meia); // nas pontas, o texto não sai do desenho
+    return bolinha({ x: arredondar(g.x(i)), y: arredondar(g.pontos[i][k]) }, g.cores[k]) + textoSvg(x, g.pontos[i][k] - 10, t, '');
+  }).join('');
+}
+
+/** Até 12 meses, e com largura para o texto mais comprido, todos os números aparecem (D27). */
+function cabemTodos(g, textos) {
+  var maior = textos.reduce(function (m, t) { return Math.max(m, larguraDoTexto(t)); }, 0);
+  return g.valores.length <= MAXIMO_COM_TODOS_OS_NUMEROS && g.passo >= maior + 6;
+}
+
+/** {posição: true} do último valor, do maior e do menor de uma lista (null = sem valor, fica de fora). */
+function destaquesDosValores(valores) {
+  var marcados = {};
+  var maior = null, menor = null, ultimo = null;
+  valores.forEach(function (v, l) {
+    if (v === null || v === undefined) return;
+    ultimo = l;
+    if (maior === null || v > valores[maior]) maior = l;
+    if (menor === null || v < valores[menor]) menor = l;
+  });
+  [maior, menor, ultimo].forEach(function (l) { if (l !== null) marcados[l] = true; });
+  return marcados;
+}
+
+function desenhoDasColunas(g) {
+  var largura = Math.max(4, Math.min(34, g.passo * 0.6));
+  var totais = g.valores.map(somaDaLinha);
+  var textos = totais.map(function (t) { return t ? formatarNoGrafico(g, t) : ''; });
+  var maiorTexto = textos.reduce(function (m, t) { return Math.max(m, larguraDoTexto(t)); }, 0);
+  var marcados = g.passo >= maiorTexto + 4 ? null : destaquesDosValores(totais);
+  var comTotal = g.opcoes.total || (g.opcoes.numeros && !g.empilhado);
+  return g.valores.map(function (l, i) {
+    var x = g.x(i) - largura / 2;
+    var clique = ' data-linha="' + i + '" data-coluna="' + (g.nomes.length > 1 ? g.nomes.length + 1 : 1) + '"';
+    var total = comTotal && textos[i] && (!marcados || marcados[i]) ?
+      textoSvg(g.x(i), g.y(totais[i]) - 6, textos[i], 'total' + (g.opcoes.aoClicar ? ' clicavel' : ''), 'middle', clique) : '';
+    return pedacosDaColuna(g, l, i, x, largura) + total;
+  }).join('');
+}
+
+/** Os pedaços de uma coluna, de baixo para cima, com 2 px de respiro entre eles; só o de cima é arredondado. */
+function pedacosDaColuna(g, valores, i, x, largura) {
+  var acumulado = 0;
+  var ultimo = valores.reduce(function (m, v, k) { return Number(v) ? k : m; }, -1);
+  return valores.map(function (v, k) {
+    if (!Number(v)) return '';
+    var base = g.y(acumulado), alto = g.y(acumulado + Number(v));
+    var altura = Math.max(1, base - alto - (acumulado ? 2 : 0));
+    acumulado += Number(v);
+    var raio = k === ultimo ? Math.min(7, largura / 2, altura) : 0;
+    return '<path class="pedaco" fill="' + g.cores[k] + '" data-linha="' + i + '" data-coluna="' + (k + 1) + '" d="' + retangulo(x, alto, largura, altura, raio, 0) + '"/>' +
+      (g.empilhado && g.opcoes.numeros ? numeroNoPedaco(g, v, k, x + largura / 2, alto + altura / 2 + 4, largura, altura) : '');
+  }).join('');
+}
+
+/** Retângulo com cantos redondos em cima (raioTopo) ou à direita (raioDireita), como caminho do SVG. */
+function retangulo(x, y, largura, altura, raioTopo, raioDireita) {
+  var a = arredondar, d = x + largura, b = y + altura, t = raioTopo, r = raioDireita;
+  if (r) return 'M' + a(x) + ' ' + a(y) + 'H' + a(d - r) + 'Q' + a(d) + ' ' + a(y) + ' ' + a(d) + ' ' + a(y + r) + 'V' + a(b - r) + 'Q' + a(d) + ' ' + a(b) + ' ' + a(d - r) + ' ' + a(b) + 'H' + a(x) + 'Z';
+  return 'M' + a(x) + ' ' + a(b) + 'V' + a(y + t) + 'Q' + a(x) + ' ' + a(y) + ' ' + a(x + t) + ' ' + a(y) + 'H' + a(d - t) + 'Q' + a(d) + ' ' + a(y) + ' ' + a(d) + ' ' + a(y + t) + 'V' + a(b) + 'Z';
+}
+
+/** Número dentro do pedaço, só se couber inteiro e até 12 meses (D27). */
+function numeroNoPedaco(g, v, k, x, y, largura, altura) {
+  var texto = formatarNoGrafico(g, v);
+  var muitos = g.tipo === 'colunas' && g.valores.length > MAXIMO_COM_TODOS_OS_NUMEROS;
+  if (muitos || altura < 15 || larguraDoTexto(texto) > largura) return '';
+  return textoSvg(x, y, texto, 'no-pedaco', 'middle', ' style="fill:' + corDoTextoSobre(g.cores[k]) + '"');
+}
+
+/** Letra escura sobre cor clara (amarelo, verde-água) e branca sobre as outras (D36). */
+function corDoTextoSobre(cor) {
+  var partes = [1, 3, 5].map(function (p) { return parseInt(cor.slice(p, p + 2), 16); }); // vermelho, verde, azul
+  var brilho = partes[0] * 0.3 + partes[1] * 0.6 + partes[2] * 0.1; // de 0 (preto) a 255 (branco)
+  return brilho > 110 ? '#14233c' : '#ffffff';
+}
+
+/* ---------- Barras deitadas ---------- */
+
+var ALTURA_DE_CADA_BARRA = 34;
+
+/** O nome inteiro à esquerda e o total no fim: com os números ali, não precisa de eixo (D22, D36). */
+function corpoDasBarras(g) {
+  var esquerda = g.largura < LARGURA_DE_CELULAR ? 110 : 150;
+  g.altura = Math.max(60, g.valores.length * ALTURA_DE_CADA_BARRA + 8);
+  var totais = g.valores.map(somaDaLinha);
+  var maior = Math.max.apply(null, totais.concat([1]));
+  var maiorTexto = totais.reduce(function (m, t) { return Math.max(m, larguraDoTexto(formatarNoGrafico(g, t))); }, 0);
+  var util = g.largura - esquerda - maiorTexto - 16;
+  return g.valores.map(function (l, i) {
+    var y = 4 + i * ALTURA_DE_CADA_BARRA;
+    var clique = ' data-linha="' + i + '" data-coluna="' + (g.nomes.length > 1 ? g.nomes.length + 1 : 1) + '"';
+    return '<rect class="faixa" data-linha="' + i + '" x="0" y="' + y + '" width="' + g.largura + '" height="' + ALTURA_DE_CADA_BARRA + '"/>' +
+      textoSvg(esquerda - 10, y + 21, encurtar(g.rotulos[i], esquerda - 12), '', 'end') +
+      pedacosDaBarra(g, l, i, esquerda, y + 6, util / maior) +
+      textoSvg(esquerda + totais[i] * util / maior + 7, y + 21, formatarNoGrafico(g, totais[i]), 'total' + (g.opcoes.aoClicar ? ' clicavel' : ''), 'start', clique);
+  }).join('');
+}
+
+function pedacosDaBarra(g, valores, i, x, y, porUnidade) {
+  var ALTURA = 22;
+  var ultimo = valores.reduce(function (m, v, k) { return Number(v) ? k : m; }, -1);
+  return valores.map(function (v, k) {
+    if (!Number(v)) return '';
+    var inteira = Number(v) * porUnidade, inicio = x;
+    var largura = Math.max(1, inteira - (k === ultimo ? 0 : 2)); // 2 px de respiro entre os pedaços
+    x += inteira;
+    return '<path class="pedaco" fill="' + g.cores[k] + '" data-linha="' + i + '" data-coluna="' + (k + 1) + '" d="' +
+      retangulo(inicio, y, largura, ALTURA, 0, k === ultimo ? Math.min(7, largura) : 0) + '"/>' +
+      (g.opcoes.numeros && g.nomes.length > 1 ? numeroNoPedaco(g, v, k, inicio + largura / 2, y + 15, largura - 4, ALTURA) : '');
+  }).join('');
+}
+
+function encurtar(texto, largura) {
+  var cabem = Math.floor(largura / LARGURA_DE_LETRA);
+  return texto.length <= cabem ? texto : texto.slice(0, Math.max(1, cabem - 1)) + '…';
+}
+
+/* ---------- Rosca ---------- */
+
+/** linhas = [['Motivo', 'Valor'], ['Desgaste', 415], ...]. A lista com os nomes e valores fica com a tela (listaDaRosca). */
+function corpoDaRosca(g) {
+  g.largura = g.altura = Math.min(g.opcoes.noPapel ? TAMANHO_DA_ROSCA_NO_PAPEL : TAMANHO_DA_ROSCA, g.largura);
+  var c = g.largura / 2, raio = c - 3, dentro = raio * 0.7;
+  var total = g.valores.reduce(function (s, l) { return s + (Number(l[0]) || 0); }, 0);
+  var angulo = 0;
+  var fatias = g.valores.map(function (l, i) {
+    var parte = total ? (Number(l[0]) || 0) / total : 0;
+    if (!parte) return '';
+    var inicio = angulo;
+    angulo += parte * 2 * Math.PI;
+    return '<path class="fatia" fill="' + g.cores[i] + '" data-linha="' + i + '" data-coluna="1" d="' + caminhoDaFatia(c, raio, dentro, inicio, angulo) + '"/>';
+  }).join('');
+  if (!total) fatias = '<circle cx="' + c + '" cy="' + c + '" r="' + arredondar((raio + dentro) / 2) + '" fill="none" stroke="#e0e8f2" stroke-width="' + arredondar(raio - dentro) + '"/>';
+  var centro = g.opcoes.centro || [];
+  // Letra de 20 px, ou menor se o texto não couber no buraco da rosca.
+  var letra = Math.min(20, Math.round(dentro * 1.7 / (String(centro[0] || '').length * 0.56 || 1)));
+  return fatias + (centro[0] ? textoSvg(c, c + (centro[1] ? 1 : 7), centro[0], 'centro', 'middle', ' style="font-size:' + letra + 'px"') : '') + (centro[1] ? textoSvg(c, c + 20, centro[1], 'eixo') : '');
+}
+
+/** Um pedaço do anel, do ângulo a ao b (em radianos, 0 = em cima, no sentido do relógio). */
+function caminhoDaFatia(c, raio, dentro, a, b) {
+  // O anel inteiro num arco só não se desenha (começo e fim no mesmo ponto): vai em duas metades.
+  if (b - a > 2 * Math.PI - 1e-6) {
+    var meio = a + Math.PI;
+    return caminhoDaFatia(c, raio, dentro, a, meio) + caminhoDaFatia(c, raio, dentro, meio, a + 2 * Math.PI - 1e-5);
+  }
+  var ponto = function (r, angulo) { return (c + r * Math.sin(angulo)).toFixed(2) + ' ' + (c - r * Math.cos(angulo)).toFixed(2); };
+  var maisDaMetade = b - a > Math.PI ? 1 : 0;
+  return 'M' + ponto(raio, a) + 'A' + raio + ' ' + raio + ' 0 ' + maisDaMetade + ' 1 ' + ponto(raio, b) +
+    'L' + ponto(dentro, b) + 'A' + dentro + ' ' + dentro + ' 0 ' + maisDaMetade + ' 0 ' + ponto(dentro, a) + 'Z';
+}
+
+/**
+ * Cartão com a rosca e, embaixo, a lista de nomes, valores e %. Fatia e linha da lista abrem a mesma coisa.
+ * fatias = [{nome, cor, valor, abrir}]; centro = [texto grande, texto pequeno]; formatar(valor) = o texto do valor.
+ */
+function cartaoDaRosca(titulo, fatias, centro, formatar) {
+  var grafico = el('div', { class: 'grafico rosca' });
+  desenharGrafico(grafico, 'rosca', [[titulo, 'Valor']].concat(fatias.map(function (f) { return [f.nome, f.valor]; })),
+    fatias.map(function (f) { return f.cor; }), false, {
+      centro: centro, formatarDica: formatar, descricao: titulo + ', com os valores na lista abaixo',
+      aoClicar: function (i) { fatias[i].abrir(); }
+    });
+  return el('section', { class: 'cartao' }, [el('h3', {}, titulo), grafico, listaDaRosca(fatias, formatar)]);
+}
+
+function listaDaRosca(fatias, formatar) {
+  var total = somaDaLinha(fatias.map(function (f) { return f.valor; }));
+  return el('div', { class: 'lista-rosca' }, fatias.map(function (f) {
+    return acionavelPeloTeclado(el('div', { class: 'clicavel', onclick: f.abrir }, [
+      el('i', { class: 'ponto-cor', style: 'background:' + f.cor }), el('span', {}, f.nome), el('b', {}, formatar(f.valor)),
+      el('em', {}, (total ? Math.round(f.valor / total * 100) : 0) + '%')
+    ]), f.abrir);
+  }));
+}
+
+/* ---------- Mouse: clique e valor ao passar ---------- */
+
+function ligarMouse(elemento, g, opcoes) {
+  var svg = elemento.querySelector('svg');
+  svg.addEventListener('mousemove', function (e) { mostrarDica(g, e); });
+  svg.addEventListener('mouseleave', esconderDica);
+  elemento.classList.toggle('grafico-clicavel', !!opcoes.aoClicar);
+  if (!opcoes.aoClicar) return;
+  svg.addEventListener('click', function (e) {
+    var caixa = svg.getBoundingClientRect();
+    var onde = lugarDoClique(g, e.target, (e.clientY - caixa.top) * g.altura / caixa.height);
+    if (!onde) return;
+    esconderDica();
+    opcoes.aoClicar(onde.linha, onde.coluna);
+  });
+}
+
+/** O que foi clicado: {linha, coluna} de "linhas", ou null. y = altura do clique dentro do desenho. */
+function lugarDoClique(g, alvo, y) {
+  if (!alvo || !alvo.getAttribute || alvo.getAttribute('data-linha') === null) return null;
+  var linha = Number(alvo.getAttribute('data-linha'));
+  if (alvo.getAttribute('data-coluna') !== null) return { linha: linha, coluna: Number(alvo.getAttribute('data-coluna')) };
+  if (g.tipo !== 'linha') return null; // no vazio ao lado de uma coluna ou barra
+  var serie = serieMaisPerto(g.pontos[linha], y);
+  return serie === null ? null : { linha: linha, coluna: serie + 1 };
+}
+
+/** A série cuja linha passa mais perto da altura y, ou null se nenhuma estiver perto. */
+function serieMaisPerto(alturas, y) {
+  var melhor = null;
+  alturas.forEach(function (altura, k) {
+    if (altura === null || Math.abs(altura - y) > DISTANCIA_DO_CLIQUE) return;
+    if (melhor === null || Math.abs(altura - y) < Math.abs(alturas[melhor] - y)) melhor = k;
+  });
+  return melhor;
+}
+
+/** Linhas da dica: [{cor, nome, valor}], com o total no fim quando o gráfico empilha. */
+function valoresDaDica(g, linha) {
+  var formatar = g.opcoes.formatarDica || numeroBR;
+  if (g.tipo === 'rosca') {
+    var total = g.valores.reduce(function (s, l) { return s + (Number(l[0]) || 0); }, 0);
+    var v = Number(g.valores[linha][0]) || 0;
+    return [{ cor: g.cores[linha], nome: g.rotulos[linha], valor: formatar(v) + ' · ' + Math.round(v / total * 100) + '%' }];
+  }
+  var lista = g.nomes.map(function (nome, k) { return { cor: g.cores[k], nome: nome, valor: g.valores[linha][k] === null ? '—' : formatar(g.valores[linha][k]) }; });
+  if (g.empilhado && g.nomes.length > 1) lista.push({ nome: 'Total', valor: formatar(somaDaLinha(g.valores[linha])) });
+  return lista;
+}
+
+function mostrarDica(g, evento) {
+  var linha = evento.target.getAttribute('data-linha');
+  if (linha === null) { esconderDica(); return; }
+  var dica = document.getElementById('dica-grafico') || document.body.appendChild(el('div', { id: 'dica-grafico', class: 'dica-grafico nao-imprimir' }));
+  dica.innerHTML = '';
+  acrescentar(dica, [g.tipo === 'rosca' ? null : el('div', {}, el('strong', {}, g.rotulos[linha])), valoresDaDica(g, linha).map(function (l) {
+    return el('div', {}, [l.cor ? el('i', { class: 'ponto-cor', style: 'background:' + l.cor }) : null, l.nome, el('b', {}, l.valor)]);
+  })]);
+  // Ao lado do mouse, sem sair da janela.
+  dica.style.left = Math.max(4, Math.min(evento.clientX + 14, window.innerWidth - dica.offsetWidth - 8)) + 'px';
+  dica.style.top = Math.max(4, Math.min(evento.clientY + 14, window.innerHeight - dica.offsetHeight - 8)) + 'px';
+}
+
+function esconderDica() {
+  var dica = document.getElementById('dica-grafico');
+  if (dica) dica.remove();
+}
+</script>

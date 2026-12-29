@@ -1,0 +1,290 @@
+<script>
+/**
+ * TelaRegistrar.html
+ * Um formulário por tipo de registro (seção 7): Entrada, Em uso, Baixa, Transferência e Ajuste.
+ * Ordem fixa: Item -> Quantidade -> Onde -> Quem -> Salvar.
+ * No computador (D22): item à esquerda e formulário à direita; Enter passa para o próximo campo e, no último, grava.
+ * O saldo do item aparece na hora, com os dados já carregados (sem ida ao servidor, seção 12).
+ * Depois de salvar: confirmação, novo saldo, "Registrar outro" e "Foi engano? Estornar".
+ */
+var DESCRICAO_TIPO = {
+  ENTRADA: 'Chegou no almoxarifado: soma em estoque.',
+  EM_USO: 'Foi para uma máquina ou para o uso comum.',
+  BAIXA: 'A ferramenta ou o insumo acabou, quebrou ou sumiu: sai do estoque total.',
+  TRANSFERENCIA: 'Mudou de lugar dentro de Em uso (máquina ou uso comum).',
+  AJUSTE: 'Corrige o que está em estoque depois de uma contagem.'
+};
+
+registrarTela('registrar', {
+  abrir: function (area, parametros) {
+    var tipo = parametros.tipo || 'EM_USO';
+    carregando(area, 'Carregando...');
+    garantirDadosRecentes().then(function () { abrirRegistro(area, tipo); }).catch(function (erro) {
+      area.innerHTML = '';
+      mostrarAviso(erro.message, 'erro');
+    });
+  }
+});
+
+function abrirRegistro(area, tipo) {
+  area.innerHTML = '';
+  var estado = { item: null, idRequisicao: novoIdRequisicao(), botao: null };
+  var cartao = el('section', { class: 'cartao' });
+  var campos = el('div');
+  var resultado = el('div');
+  var opcoesDoSeletor = { aoEscolher: function (item) {
+    estado.item = item;
+    desenharCampos();
+  } };
+  if (tipo === 'TRANSFERENCIA') {
+    // Só dá para transferir o que está em uso em algum lugar: o resto nem aparece na lista.
+    Object.assign(opcoesDoSeletor, {
+      filtro: function (item) { return item.em_uso > 0; }, semNovo: true, quantidade: { campo: 'em_uso', texto: 'em uso' },
+      textoVazio: 'Nenhum item está em uso agora. Registre em Em uso primeiro.'
+    });
+  }
+  var seletorItem = criarSeletorItem(opcoesDoSeletor);
+
+  cartao.appendChild(el('p', { class: 'dica' }, DESCRICAO_TIPO[tipo]));
+  // Duas colunas no computador (D22); no celular, uma embaixo da outra, como antes.
+  var semItem = el('p', { class: 'dica so-largo' }, 'Escolha o item na lista ao lado. Use as setas ↑ ↓ e Enter, ou clique.');
+  cartao.appendChild(el('div', { class: 'registro-colunas' }, [
+    el('div', {}, [el('div', { class: 'passo' }, 'Item'), seletorItem.elemento]),
+    el('div', {}, [semItem, campos])
+  ]));
+  campos.addEventListener('keydown', teclaNosCampos);
+  area.appendChild(resultado);
+  area.appendChild(cartao);
+  seletorItem.focar();
+
+  function desenharCampos() {
+    campos.innerHTML = '';
+    estado.botao = null;
+    semItem.classList.toggle('oculto', !!estado.item);
+    if (!estado.item) return;
+    var item = buscarNaLista('itens', estado.item.id) || estado.item;
+    var saldo = caixaSaldo(item);
+    campos.appendChild(saldo);
+    abrirPasso(saldo, seletorItem.limpar); // o Voltar leva à escolha do item (D42)
+    ({ ENTRADA: camposEntrada, EM_USO: camposEmUso, TRANSFERENCIA: camposTransferencia, BAIXA: camposBaixa, AJUSTE: camposAjuste })[tipo](item);
+    focarNoComputador(paradas()[0]);
+  }
+
+  /* ----- teclado (D22) ----- */
+
+  /** Lugares onde o Enter para, na ordem da tela: campos de digitação, listas e grupos de botões (turno, motivo...). */
+  function paradas() {
+    return Array.prototype.filter.call(campos.querySelectorAll('input, select, textarea, .escolha'), function (c) {
+      return !c.closest('.mini-form') && c.offsetParent !== null;
+    }).map(function (c) {
+      return c.classList.contains('escolha') ? (c.querySelector('.marcado') || c.querySelector('button')) : c;
+    });
+  }
+
+  /** Enter num campo passa para o próximo; no último, grava. Num botão de escolha, marca e passa adiante. */
+  function teclaNosCampos(e) {
+    if (e.key !== 'Enter' || e.target.tagName === 'TEXTAREA' || e.target.closest('.mini-form')) return;
+    var botaoEscolha = e.target.classList.contains('botao-escolha');
+    if (!botaoEscolha && !/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+    e.preventDefault();
+    var lista = paradas();
+    var grupo = botaoEscolha ? e.target.parentNode : null;
+    var posicao = grupo ? lista.indexOf(grupo.querySelector('.marcado') || grupo.querySelector('button')) : lista.indexOf(e.target);
+    if (botaoEscolha) e.target.click(); // marca a opção (o grupo é redesenhado)
+    var proximo = paradas()[posicao + 1];
+    if (proximo) proximo.focus();
+    else if (estado.botao) estado.botao.click();
+  }
+
+  /* ----- peças comuns ----- */
+
+  function passo(texto) { campos.appendChild(el('div', { class: 'passo' }, texto)); }
+
+  function campoQuantidade(rotulo) {
+    var q = el('input', { type: 'number', inputmode: 'numeric', min: '1', step: '1', value: '1' });
+    campos.appendChild(campo(rotulo || 'Quantidade', q));
+    return q;
+  }
+
+  function campoObservacao(placeholder) {
+    var obs = el('input', { type: 'text', placeholder: placeholder || 'Opcional' });
+    campos.appendChild(campo('Observação', obs));
+    return obs;
+  }
+
+  /** Locais (máquinas e uso comum) onde o item tem saldo, como opções de lista. */
+  function opcoesLocaisComSaldo(item) {
+    return item.locais.map(function (l) {
+      return { valor: l.maquina_id, texto: tituloDoLocal(l.maquina_id) + ' · ' + l.quantidade + ' em uso' };
+    });
+  }
+
+  /** Lista simples: com uma opção só, ela já vem marcada (seção 7). */
+  function listaSimples(opcoes, valorInicial) {
+    if (opcoes.length === 1) return seletor(opcoes, opcoes[0].valor);
+    return seletor([{ valor: '', texto: 'Escolha...' }].concat(opcoes), valorInicial === undefined ? '' : valorInicial);
+  }
+
+  /* ----- campos de cada tipo ----- */
+
+  function camposEntrada(item) {
+    passo('Quantidade');
+    var q = campoQuantidade('Quantidade que chegou');
+    var valor = el('input', { type: 'text', inputmode: 'decimal', value: valorParaCampo(item.valor_unitario), placeholder: 'ex.: 12,50' });
+    campos.appendChild(campo('Valor unitário (R$). Se mudar, o cadastro do item fica com o preço novo.', valor));
+    var obs = campoObservacao('Opcional (ex.: nota fiscal)');
+    campos.appendChild(el('p', { class: 'dica' }, 'Chegou e foi direto para a máquina? Registre em Em uso, com origem "Entrada direta".'));
+    botaoSalvar(function () { return { quantidade: q.value, valor_unitario: valor.value, observacao: obs.value }; });
+  }
+
+  function camposEmUso(item) {
+    passo('Quantidade');
+    var q = campoQuantidade();
+    passo('Onde');
+    var procedencia = botoesEscolha([{ valor: 'ESTOQUE', texto: 'Estoque' }, { valor: 'ENTRADA_DIRETA', texto: 'Entrada direta' }],
+      item.estoque > 0 ? 'ESTOQUE' : 'ENTRADA_DIRETA');
+    campos.appendChild(campo('Origem', procedencia.elemento));
+    campos.appendChild(el('p', { class: 'dica' }, 'Estoque: tira do almoxarifado. Entrada direta: chegou e foi direto para o local, sem passar pelo estoque.'));
+    var local = seletorCadastro('maquinas', 'Para qual máquina ou uso comum', lembrado('ultimo_local', ''), function (v) { lembrar('ultimo_local', v); });
+    campos.appendChild(local.elemento);
+    var obs = campoObservacao();
+    botaoSalvar(function () {
+      return { quantidade: q.value, procedencia: procedencia.valor(), maquina_id: local.valor(), observacao: obs.value };
+    });
+  }
+
+  function camposTransferencia(item) {
+    if (!item.locais.length) {
+      campos.appendChild(el('p', { class: 'alerta' }, 'Este item não está em uso em nenhum lugar.'));
+      return;
+    }
+    passo('Onde');
+    var origem = listaSimples(opcoesLocaisComSaldo(item));
+    campos.appendChild(campo('Origem', origem));
+    passo('Quantidade');
+    var q = campoQuantidade();
+    var destino = seletorCadastro('maquinas', 'Destino', '');
+    campos.appendChild(destino.elemento);
+    var obs = campoObservacao();
+    botaoSalvar(function () {
+      return { quantidade: q.value, maquina_id: origem.value, maquina_destino_id: destino.valor(), observacao: obs.value };
+    });
+  }
+
+  /**
+   * Ferramenta: turno e motivo escolhidos por quem registra.
+   * Consumível (D35): já abre com Consumo, máquina e turno "não identificados"; quem souber, troca.
+   */
+  function camposBaixa(item) {
+    var consumivel = ehConsumivel(item);
+    var opcoes = opcoesLocaisComSaldo(item);
+    if (item.estoque > 0) opcoes.unshift({ valor: 'ESTOQUE', texto: 'Estoque (almoxarifado) · ' + item.estoque + ' em estoque' });
+    if (!opcoes.length) {
+      campos.appendChild(el('p', { class: 'alerta' }, 'Este item não tem saldo em estoque nem em uso.'));
+      return;
+    }
+    passo('Onde');
+    var origem = listaSimples(opcoes);
+    campos.appendChild(campo(consumivel ? 'Origem (de onde o produto saiu)' : 'Origem (de onde a ferramenta sumiu ou acabou)', origem));
+    var areaMaquina = el('div');
+    campos.appendChild(areaMaquina);
+    var maquinaUso = null;
+    function desenharMaquina() {
+      areaMaquina.innerHTML = '';
+      maquinaUso = null;
+      var v = origem.value;
+      var local = v && v !== 'ESTOQUE' ? buscarNaLista('maquinas', v) : null;
+      if (!v || (local && !ehUsoComum(local))) return; // origem numa máquina: a máquina é ela mesma
+      // Toda baixa fica atrelada a uma máquina (D16); "Não identificada" quando não se sabe.
+      maquinaUso = seletorCadastro('maquinas', consumivel ? 'Máquina onde foi usado' : 'Máquina onde estava sendo usada', consumivel ? 'NAO_IDENTIFICADO' : '', null,
+        { filtro: function (m) { return !ehUsoComum(m); }, extras: [{ valor: 'NAO_IDENTIFICADO', texto: 'Não identificada' }], novoInicial: {} });
+      areaMaquina.appendChild(maquinaUso.elemento);
+    }
+    origem.addEventListener('change', desenharMaquina);
+    desenharMaquina();
+
+    passo('Quantidade');
+    var q = campoQuantidade();
+    passo('Turno e motivo');
+    var turno = botoesEscolha([{ valor: 'dia', texto: 'Dia' }, { valor: 'noite', texto: 'Noite' }, { valor: 'não identificado', texto: 'Não identificado' }],
+      consumivel ? 'não identificado' : lembrado('ultimo_turno', null), function (v) { if (!consumivel) lembrar('ultimo_turno', v); });
+    campos.appendChild(campo('Turno', turno.elemento));
+    var motivo = consumivel ?
+      botoesEscolha([{ valor: 'consumo', texto: 'Consumo' }, { valor: 'extravio', texto: 'Extravio' }], 'consumo') :
+      botoesEscolha([{ valor: 'desgaste', texto: 'Desgaste' }, { valor: 'quebra', texto: 'Quebra' }, { valor: 'extravio', texto: 'Extravio' }], null);
+    campos.appendChild(campo('Motivo', motivo.elemento));
+    if (consumivel) campos.appendChild(el('p', { class: 'dica' }, 'Consumo: usado até o fim. Extravio: sumiu, vazou ou venceu (explique na observação).'));
+    var obs = campoObservacao();
+    botaoSalvar(function () {
+      return {
+        quantidade: q.value, maquina_id: origem.value, maquina_uso_id: maquinaUso ? maquinaUso.valor() : '',
+        turno: turno.valor(), motivo: motivo.valor(), observacao: obs.value
+      };
+    });
+  }
+
+  function camposAjuste() {
+    var sinal = botoesEscolha([{ valor: '1', texto: 'Somar ao estoque' }, { valor: '-1', texto: 'Tirar do estoque' }], '-1');
+    campos.appendChild(campo('O ajuste vai', sinal.elemento));
+    var q = campoQuantidade();
+    var obs = el('textarea', { placeholder: 'Obrigatório: por que o estoque está diferente?' });
+    campos.appendChild(campo('Observação', obs));
+    botaoSalvar(function () {
+      var valor = String(q.value).trim();
+      return { quantidade: /^\d+$/.test(valor) ? String(Number(valor) * Number(sinal.valor())) : valor, observacao: obs.value };
+    });
+  }
+
+  /* ----- gravar ----- */
+
+  function botaoSalvar(lerCampos) {
+    var botao = el('button', { type: 'button', class: 'botao principal' }, 'Salvar ' + NOMES_TIPO[tipo].toLowerCase());
+    estado.botao = botao;
+    botao.addEventListener('click', function () {
+      var dados = Object.assign({ tipo: tipo, item_id: estado.item.id, id_requisicao: estado.idRequisicao }, lerCampos());
+      gravarComBotao(botao, function () {
+        return chamar('registrarMovimento', dados).then(depoisDeSalvar);
+      });
+    });
+    campos.appendChild(el('div', { style: 'margin-top:16px' }, botao));
+  }
+
+  function depoisDeSalvar(r) {
+    estado.idRequisicao = novoIdRequisicao(); // a próxima gravação é outra requisição
+    var item = atualizarNaLista('itens', r.item);
+    mostrarAviso(r.mensagem, 'ok');
+    cartao.classList.add('oculto');
+    resultado.innerHTML = '';
+    var areaEstorno = el('div');
+    resultado.appendChild(el('section', { class: 'cartao' }, [
+      el('h2', {}, 'Registro salvo'),
+      el('p', {}, descreverMovimento(r.movimento) + ' · ' + nomeDe('itens', item)),
+      el('p', { class: 'resumo-saldo' }, textoSaldo(r.saldo)),
+      el('div', { class: 'linha-botoes' }, [
+        el('button', { type: 'button', class: 'botao principal', style: 'width:auto', onclick: function () { abrirRegistro(area, tipo); } }, 'Registrar outro'),
+        el('button', { type: 'button', class: 'botao perigo', onclick: function () {
+          areaEstorno.innerHTML = '';
+          var fecharEstorno = function () { areaEstorno.innerHTML = ''; };
+          var caixa = caixaEstorno(r.movimento, fecharEstorno);
+          areaEstorno.appendChild(caixa);
+          abrirPasso(caixa, fecharEstorno);
+        } }, 'Foi engano? Estornar')
+      ]),
+      areaEstorno
+    ]));
+    abrirPasso(resultado, function () { abrirRegistro(area, tipo); });
+  }
+}
+
+/** O item é de uma categoria de consumíveis (óleo, fluido)? (D35) */
+function ehConsumivel(item) { return (buscarNaLista('categorias', item.categoria_id) || {}).consumivel === 'sim'; }
+
+/** Saldo do item escolhido: em estoque, em cada local e total (dos dados já carregados). */
+function caixaSaldo(item) {
+  var linhas = [el('div', {}, [el('strong', {}, 'Em estoque: ' + item.estoque), ' · Em uso: ' + item.em_uso + ' · Total: ' + item.total + ' ', seloIndicador(item.indicador)])];
+  if (item.locais.length) {
+    linhas.push(el('div', { class: 'secundario' }, item.locais.map(function (l) { return tituloDoLocal(l.maquina_id) + ': ' + l.quantidade; }).join(' · ')));
+  }
+  return el('div', { class: 'saldo-caixa' }, linhas);
+}
+</script>

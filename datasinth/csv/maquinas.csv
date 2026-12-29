@@ -1,0 +1,9 @@
+id,titulo,setor,ativo
+1,Uso comum,Uso comum,sim
+2,T-101,Torno,sim
+3,TC-102,Torno CNC,sim
+4,TC-103,Torno CNC,sim
+5,CC-201,Centro CNC,sim
+6,CC-202,Centro CNC,sim
+7,FR-301,Fresas,sim
+8,RD-401,Radiais,sim

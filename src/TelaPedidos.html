@@ -1,0 +1,343 @@
+<script>
+/**
+ * TelaPedidos.html
+ * Lista de compras e controle de pedidos (seção 6).
+ * - Lista de compras: o usuário vai adicionando itens (o sugerido vem preenchido), baixa em PDF ou Word
+ *   para anexar ao e-mail do Compras e, se quiser, transforma a lista em pedido.
+ * - Controle de pedidos: pedido em grupo, aprovação ("Aprovar todos"), entregas parciais e cancelamento.
+ *   É separado do estoque: registrar entrega aqui não lança Entrada.
+ */
+var NOMES_STATUS = {
+  PEDIDO: 'aguardando aprovação', APROVADO: 'aguardando entrega', PARCIAL: 'parcial', CONCLUIDO: 'concluído',
+  RECUSADO: 'recusado', CANCELADO: 'cancelado'
+};
+var CORES_STATUS = { PEDIDO: 'cinza', APROVADO: 'azul', PARCIAL: 'amarelo', CONCLUIDO: 'azul', RECUSADO: 'vermelho', CANCELADO: 'cinza' };
+
+registrarTela('pedidos', {
+  abrir: function (area, parametros) {
+    if (parametros.aba === 'controle') controleDePedidos(area);
+    else listaDeCompras(area);
+  }
+});
+
+/** Abre um formulário curto numa área da tela; o Voltar fecha (D42). */
+function mostrarNaArea(area, conteudo) {
+  area.innerHTML = '';
+  area.appendChild(conteudo);
+  abrirPasso(conteudo, function () { area.innerHTML = ''; });
+}
+
+/* ---------- Lista de compras ---------- */
+
+var filtroCompras = { minimo: 'abaixo', categoria: '', busca: '' };
+
+/** Lista guardada no aparelho: [{item_id, quantidade}] e a observação (sem comprador desde a D32). */
+function listaGuardada() { return lembrado('lista_compras', { itens: [], observacao: '' }); }
+function guardarLista(lista) { lembrar('lista_compras', lista); }
+
+/** "Por quê?": abre a Sugestão de compra do item, com a conta; "← Voltar" volta para cá (D30, D39). */
+function botaoPorque(itemId) {
+  return el('button', { type: 'button', class: 'botao pequeno', onclick: function () { mostrarTela('relatorios', { itemId: itemId }); } }, 'Por quê?');
+}
+
+function listaDeCompras(area) {
+  carregando(area, 'Calculando o sugerido de cada item...');
+  Promise.all([garantirDadosRecentes(), chamar('justificativaCompra')]).then(function (r) {
+    desenharListaDeCompras(area, r[1]);
+  }).catch(function (erro) { area.innerHTML = ''; mostrarAviso(erro.message, 'erro'); });
+}
+
+function desenharListaDeCompras(area, justificativa) {
+  area.innerHTML = '';
+  var porItem = {};
+  justificativa.itens.forEach(function (i) { porItem[i.item_id] = i; });
+  var lista = listaGuardada();
+  var cartaoLista = el('section', { class: 'cartao' });
+  var cartaoItens = el('section', { class: 'cartao nao-imprimir' });
+  var corpoItens = el('div');
+
+  function desenharMinhaLista() {
+    cartaoLista.innerHTML = '';
+    cartaoLista.appendChild(el('h2', {}, 'Minha lista de compras (' + lista.itens.length + ')'));
+    if (!lista.itens.length) {
+      cartaoLista.appendChild(el('p', { class: 'dica' }, 'Adicione itens pela lista abaixo. A lista fica guardada neste aparelho.'));
+      return;
+    }
+    var linhas = lista.itens.map(function (l) {
+      var info = porItem[l.item_id] || {};
+      var q = el('input', { type: 'number', inputmode: 'numeric', min: '1', step: '1', value: String(l.quantidade), style: 'max-width:70px' });
+      q.addEventListener('change', function () { l.quantidade = q.value; guardarLista(lista); });
+      return el('tr', {}, [
+        el('td', {}, [info.descricao || '?', el('div', { class: 'secundario' }, (info.codigo || 'sem código') + (info.fornecedor ? ' · ' + info.fornecedor : '') +
+          ' · total ' + (info.estoque_total === undefined ? '?' : info.estoque_total))]),
+        el('td', {}, q),
+        el('td', {}, el('div', { class: 'linha-botoes' }, [botaoPorque(l.item_id),
+          el('button', { type: 'button', class: 'botao pequeno perigo', onclick: function () {
+            lista.itens = lista.itens.filter(function (x) { return x !== l; });
+            guardarLista(lista); desenharMinhaLista(); desenharItens();
+          } }, 'Tirar')]))
+      ]);
+    });
+    cartaoLista.appendChild(el('div', { class: 'tabela-rolavel' }, el('table', {}, [
+      el('tr', {}, [el('th', {}, 'Item'), el('th', {}, 'Qtd'), el('th', {}, '')]), linhas
+    ])));
+    var obs = el('input', { type: 'text', value: lista.observacao || '', placeholder: 'Opcional' });
+    obs.addEventListener('change', function () { lista.observacao = obs.value; guardarLista(lista); });
+    cartaoLista.appendChild(el('div', { class: 'filtros' }, [campo('Observação', obs)]));
+    var areaPedido = el('div');
+    cartaoLista.appendChild(el('div', { class: 'linha-botoes' }, [
+      el('button', { type: 'button', class: 'botao', onclick: function () { imprimirLista(lista, porItem); } }, 'Imprimir / salvar PDF'),
+      el('button', { type: 'button', class: 'botao', onclick: function () { baixarWord(lista, porItem); } }, 'Baixar Word'),
+      el('button', { type: 'button', class: 'botao laranja', onclick: function () { mostrarNaArea(areaPedido, formGerarPedido(lista, porItem)); } }, 'Gerar pedido desta lista'),
+      botaoConfirmar('Limpar lista', 'Clique de novo para limpar', 'perigo', function () {
+        lista = { itens: [], observacao: '' };
+        guardarLista(lista); desenharMinhaLista(); desenharItens();
+        return Promise.resolve();
+      })
+    ]));
+    cartaoLista.appendChild(areaPedido);
+  }
+
+  // Filtros e itens para adicionar.
+  var minimo = seletor([{ valor: 'abaixo', texto: 'Abaixo do mínimo' }, { valor: 'perto', texto: 'Perto do mínimo' }, { valor: '', texto: 'Todos' }], filtroCompras.minimo);
+  var categoria = seletor([{ valor: '', texto: 'Todas' }].concat(ativos('categorias').map(function (c) { return { valor: c.id, texto: c.nome }; })), filtroCompras.categoria);
+  var busca = el('input', { type: 'search', placeholder: 'Código ou descrição', value: filtroCompras.busca });
+  [minimo, categoria].forEach(function (s) { s.addEventListener('change', ler); });
+  busca.addEventListener('input', ler);
+  function ler() { filtroCompras = { minimo: minimo.value, categoria: categoria.value, busca: busca.value }; desenharItens(); }
+
+  function desenharItens() {
+    corpoItens.innerHTML = '';
+    var naLista = {};
+    lista.itens.forEach(function (l) { naLista[l.item_id] = true; });
+    var itens = justificativa.itens.filter(function (i) {
+      if (filtroCompras.minimo && i.indicador.nivel !== filtroCompras.minimo) return false;
+      if (filtroCompras.categoria && Number(i.categoria_id) !== Number(filtroCompras.categoria)) return false;
+      return combinaBusca(filtroCompras.busca, [i.codigo, i.descricao, i.fornecedor].join(' '));
+    });
+    // O botão fica junto do nome: no celular a tabela cabe sem rolar para o lado.
+    var tabela = el('table', {}, [
+      el('tr', {}, [el('th', {}, 'Item'), el('th', { class: 'num' }, 'Total / mín.'), el('th', { class: 'num' }, 'Sugerido')]),
+      itens.map(function (i) {
+        var botao = naLista[i.item_id] ? el('span', { class: 'secundario' }, '✓ na lista') : el('button', { type: 'button', class: 'botao pequeno', onclick: function () {
+          lista.itens.push({ item_id: i.item_id, quantidade: i.sugerido > 0 ? i.sugerido : 1 });
+          guardarLista(lista); desenharMinhaLista(); desenharItens();
+        } }, '+ Adicionar');
+        return el('tr', {}, [
+          el('td', {}, [i.descricao, el('div', { class: 'secundario' }, [(i.codigo || 'sem código') + ' · ', seloIndicador(i.indicador)]),
+            el('div', { class: 'linha-botoes' }, [botao, botaoPorque(i.item_id)])]),
+          el('td', { class: 'num' }, i.estoque_total + ' / ' + (i.estoque_minimo === '' ? '—' : i.estoque_minimo)),
+          el('td', { class: 'num' }, el('strong', {}, String(i.sugerido)))
+        ]);
+      })
+    ]);
+    corpoItens.appendChild(itens.length ? el('div', { class: 'tabela-rolavel' }, tabela) : el('p', { class: 'dica' }, 'Nenhum item neste filtro.'));
+  }
+
+  cartaoItens.appendChild(el('h2', {}, 'Itens para adicionar'));
+  cartaoItens.appendChild(el('p', { class: 'dica' }, 'O sugerido vem das baixas dos últimos ' + justificativa.janela_dias + ' dias. "Por quê?" mostra a conta do item.'));
+  cartaoItens.appendChild(el('div', { class: 'filtros' }, [campo('Mínimo', minimo), campo('Categoria', categoria), campo('Busca', busca)]));
+  cartaoItens.appendChild(corpoItens);
+  area.appendChild(cartaoLista);
+  area.appendChild(cartaoItens);
+  desenharMinhaLista();
+  desenharItens();
+}
+
+/** Formulário curto para transformar a lista em pedido (Nº SC e data). */
+function formGerarPedido(lista, porItem) {
+  var idRequisicao = novoIdRequisicao();
+  var sc = el('input', { type: 'text', placeholder: 'Opcional' });
+  var data = el('input', { type: 'date', value: hojeTexto() });
+  var botao = el('button', { type: 'button', class: 'botao principal' }, 'Criar pedido com ' + lista.itens.length + ' itens');
+  botao.addEventListener('click', function () {
+    gravarComBotao(botao, function () {
+      return chamar('criarPedido', {
+        numero_sc: sc.value, data_pedido: data.value, observacao: lista.observacao,
+        itens: lista.itens.map(function (l) { return { item_id: l.item_id, qtd_pedida: l.quantidade }; })
+      }, idRequisicao).then(function (r) {
+        guardarLista({ itens: [], observacao: '' });
+        mostrarTela('pedidos', { aba: 'controle' });
+        mostrarAviso(r.mensagem, 'ok');
+      });
+    });
+  });
+  return el('div', { class: 'mini-form' }, [el('h3', {}, 'Gerar pedido'), campo('Nº da solicitação (SC)', sc), campo('Data do pedido', data), botao]);
+}
+
+/** Dados do documento da lista (usados no PDF e no Word). */
+function linhasDoDocumento(lista, porItem) {
+  return lista.itens.map(function (l) {
+    var i = porItem[l.item_id] || {};
+    return [i.codigo || '', i.descricao || '', i.fornecedor || '', String(l.quantidade), String(i.estoque_total === undefined ? '' : i.estoque_total), i.estoque_minimo === '' || i.estoque_minimo === undefined ? '' : String(i.estoque_minimo)];
+  });
+}
+
+var COLUNAS_DOCUMENTO = ['Código interno', 'Descrição padronizada', 'Fornecedor', 'Quantidade', 'Estoque total', 'Mínimo'];
+
+function cabecalhoDoDocumento(lista) {
+  return [
+    'Data: ' + dataBR(hojeTexto()),
+    'Solicitante: ' + (App.usuario ? App.usuario.nome : ''),
+    lista.observacao ? 'Observação: ' + lista.observacao : ''
+  ].filter(function (t) { return t; });
+}
+
+/** PDF: monta o documento na página e chama a impressão do navegador ("Salvar como PDF"). */
+function imprimirLista(lista, porItem) {
+  var antigo = document.getElementById('documento-lista');
+  if (antigo) antigo.remove();
+  var doc = el('div', { id: 'documento-lista', class: 'so-impressao' }, [
+    el('h2', {}, 'Lista de compras'),
+    cabecalhoDoDocumento(lista).map(function (t) { return el('p', {}, t); }),
+    el('table', { border: '1' }, [
+      el('tr', {}, COLUNAS_DOCUMENTO.map(function (c) { return el('th', {}, c); })),
+      linhasDoDocumento(lista, porItem).map(function (l) { return el('tr', {}, l.map(function (v) { return el('td', {}, v); })); })
+    ])
+  ]);
+  document.getElementById('conteudo').appendChild(doc);
+  document.body.classList.add('imprimindo-lista');
+  var limpar = function () { document.body.classList.remove('imprimindo-lista'); window.removeEventListener('afterprint', limpar); };
+  window.addEventListener('afterprint', limpar);
+  window.print();
+  setTimeout(limpar, 1000);
+}
+
+/** Texto seguro para dentro do HTML do arquivo Word (nada vira código). */
+function escaparHtml(texto) {
+  return String(texto).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Word: um arquivo .doc (HTML que o Word abre) gerado no próprio aparelho. */
+function baixarWord(lista, porItem) {
+  var linhas = linhasDoDocumento(lista, porItem);
+  var html = '<html><head><meta charset="utf-8"><title>Lista de compras</title></head><body style="font-family:Arial">' +
+    '<h2>Lista de compras</h2>' +
+    cabecalhoDoDocumento(lista).map(function (t) { return '<p>' + escaparHtml(t) + '</p>'; }).join('') +
+    '<table border="1" cellpadding="4" style="border-collapse:collapse"><tr>' +
+    COLUNAS_DOCUMENTO.map(function (c) { return '<th>' + escaparHtml(c) + '</th>'; }).join('') + '</tr>' +
+    linhas.map(function (l) { return '<tr>' + l.map(function (v) { return '<td>' + escaparHtml(v) + '</td>'; }).join('') + '</tr>'; }).join('') +
+    '</table></body></html>';
+  var arquivo = new Blob(['\ufeff' + html], { type: 'application/msword' });
+  var link = el('a', { href: URL.createObjectURL(arquivo), download: 'lista-de-compras-' + hojeTexto() + '.doc' });
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 2000);
+  mostrarAviso('Arquivo Word gerado. Se o download não começar, use "Imprimir / salvar PDF".', 'ok');
+}
+
+/* ---------- Controle de pedidos ---------- */
+
+var filtroPedidos = 'abertos';
+
+function controleDePedidos(area) {
+  carregando(area, 'Carregando os pedidos...');
+  Promise.all([garantirDadosRecentes(), chamar('listarPedidos')]).then(function (r) {
+    desenharControle(area, r[1]);
+  }).catch(function (erro) { area.innerHTML = ''; mostrarAviso(erro.message, 'erro'); });
+}
+
+function desenharControle(area, r) {
+  area.innerHTML = '';
+  var recarregar = function (resposta) {
+    controleDePedidos(area);
+    if (resposta && resposta.mensagem) setTimeout(function () { mostrarAviso(resposta.mensagem, 'ok'); }, 0);
+  };
+  var filtro = seletor([{ valor: 'abertos', texto: 'Em aberto' }, { valor: 'todos', texto: 'Todos' }], filtroPedidos);
+  filtro.addEventListener('change', function () { filtroPedidos = filtro.value; desenharControle(area, r); });
+  var pedidos = r.pedidos.filter(function (p) { return filtroPedidos === 'todos' || p.aberto; });
+  area.appendChild(el('section', { class: 'cartao' }, [
+    el('p', { class: 'dica' }, 'O controle de pedidos é separado do estoque. Quando o material chegar no almoxarifado, registre também em Registros > Entrada.'),
+    el('div', { class: 'filtros' }, [campo('Mostrar', filtro),
+      el('div', { class: 'campo' }, el('button', { type: 'button', class: 'botao', style: 'margin-top:22px', onclick: function () { mostrarTela('pedidos', { aba: 'lista' }); } }, '+ Novo pedido (pela lista de compras)'))])
+  ]));
+  if (!pedidos.length) area.appendChild(el('p', { class: 'dica' }, 'Nenhum pedido ' + (filtroPedidos === 'abertos' ? 'em aberto.' : 'registrado.')));
+  pedidos.forEach(function (p) { area.appendChild(cartaoPedido(p, recarregar)); });
+}
+
+function cartaoPedido(p, recarregar) {
+  var cartao = el('section', { class: 'cartao' });
+  cartao.appendChild(el('h3', {}, 'Pedido ' + p.id + (p.numero_sc ? ' · SC ' + p.numero_sc : '') + ' · ' + dataBR(p.data_pedido)));
+  cartao.appendChild(el('p', { class: 'secundario' }, (p.feito_por ? 'Feito por ' + p.feito_por + ' · ' : '') + p.resumo + (p.observacao ? ' · ' + p.observacao : '')));
+  // Uma linha por item, com os números numa frase curta: cabe no celular sem rolar para o lado.
+  var lista = el('ul', { class: 'lista' });
+  p.linhas.forEach(function (l) { lista.appendChild(linhaDoPedido(l, recarregar)); });
+  cartao.appendChild(lista);
+  var aguardando = p.linhas.filter(function (l) { return l.status === 'PEDIDO'; });
+  if (aguardando.length) cartao.appendChild(formAprovacao(aguardando, recarregar));
+  return cartao;
+}
+
+function linhaDoPedido(l, recarregar) {
+  var numeros = 'Pedido ' + l.qtd_pedida + (l.qtd_aprovada === '' ? '' : ' · aprovado ' + l.qtd_aprovada) +
+    (l.entregue ? ' · entregue ' + l.entregue : '') + (l.pendente ? ' · falta ' + l.pendente : '');
+  var area = el('div');
+  var acoes = el('div', { class: 'linha-botoes' });
+  if (l.status === 'APROVADO' || l.status === 'PARCIAL') {
+    acoes.appendChild(el('button', { type: 'button', class: 'botao pequeno', onclick: function () {
+      mostrarNaArea(area, formEntrega(l, recarregar, function () { area.innerHTML = ''; }));
+    } }, 'Registrar entrega'));
+  }
+  if (l.entregas.length) {
+    acoes.appendChild(el('button', { type: 'button', class: 'botao pequeno', onclick: function () {
+      mostrarNaArea(area, listaDeEntregas(l, recarregar));
+    } }, 'Entregas (' + l.entregas.length + ')'));
+  }
+  return el('li', {}, el('div', { class: 'principal-texto' }, [
+    el('div', { class: 'linha' }, [el('strong', {}, l.item), el('span', { class: 'selo ' + CORES_STATUS[l.status] }, NOMES_STATUS[l.status])]),
+    el('div', { class: 'secundario' }, (l.codigo || 'sem código') + (l.fornecedor ? ' · ' + l.fornecedor : '')),
+    el('div', {}, numeros),
+    acoes.childNodes.length ? acoes : null,
+    area
+  ]));
+}
+
+function listaDeEntregas(l, recarregar) {
+  return el('div', { class: 'mini-form' }, l.entregas.map(function (e) {
+    return el('div', { class: 'linha' }, [el('span', {}, dataBR(e.data_entrega) + ': ' + e.quantidade),
+      botaoConfirmar('Desfazer', 'Clique de novo para desfazer', 'perigo', function () { return chamar('desfazerEntrega', e.id).then(recarregar); })]);
+  }));
+}
+
+/** Aprovação de todos os itens aguardando, com a mesma data; cada quantidade pode ser corrigida (0 = recusado). */
+function formAprovacao(linhas, recarregar) {
+  var idRequisicao = novoIdRequisicao();
+  var data = el('input', { type: 'date', value: hojeTexto() });
+  var campos = linhas.map(function (l) {
+    var q = el('input', { type: 'number', inputmode: 'numeric', min: '0', step: '1', value: String(l.qtd_pedida) });
+    return { linha: l, q: q };
+  });
+  var botao = el('button', { type: 'button', class: 'botao principal' }, linhas.length > 1 ? 'Aprovar todos' : 'Registrar aprovação');
+  botao.addEventListener('click', function () {
+    gravarComBotao(botao, function () {
+      return chamar('aprovarLinhas', campos.map(function (c) { return { pedido_item_id: c.linha.id, qtd_aprovada: c.q.value }; }), data.value, idRequisicao).then(recarregar);
+    });
+  });
+  return el('div', { class: 'mini-form' }, [
+    el('h3', {}, 'Aprovação do comercial'),
+    el('p', { class: 'dica' }, 'Confira a quantidade aprovada de cada item. Use 0 para recusado.'),
+    campos.map(function (c) { return campo(c.linha.item + ' (pedido ' + c.linha.qtd_pedida + ')', c.q); }),
+    campo('Data da aprovação', data),
+    botao,
+    el('div', { class: 'linha-botoes' }, linhas.map(function (l) {
+      return botaoConfirmar('Cancelar ' + l.item, 'Clique de novo para cancelar', 'perigo', function () { return chamar('cancelarLinha', l.id).then(recarregar); });
+    }))
+  ]);
+}
+
+function formEntrega(l, recarregar, fechar) {
+  var idRequisicao = novoIdRequisicao();
+  var q = el('input', { type: 'number', inputmode: 'numeric', min: '1', step: '1', value: String(l.pendente) });
+  var data = el('input', { type: 'date', value: hojeTexto() });
+  var botao = el('button', { type: 'button', class: 'botao' }, 'Registrar entrega');
+  botao.addEventListener('click', function () {
+    gravarComBotao(botao, function () { return chamar('registrarEntrega', l.id, q.value, data.value, idRequisicao).then(recarregar); });
+  });
+  return el('div', { class: 'mini-form' }, [
+    el('div', { class: 'filtros' }, [campo('Quantidade que chegou', q), campo('Data da entrega', data)]),
+    el('div', { class: 'linha-botoes' }, [botao,
+      el('button', { type: 'button', class: 'botao pequeno', onclick: fechar }, 'Fechar'),
+      botaoConfirmar('Cancelar o que falta', 'Clique de novo para cancelar', 'perigo', function () { return chamar('cancelarLinha', l.id).then(recarregar); })])
+  ]);
+}
+</script>

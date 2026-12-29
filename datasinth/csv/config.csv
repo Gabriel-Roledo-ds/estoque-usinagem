@@ -1,0 +1,8 @@
+chave,valor
+prazo_entrega_dias,30
+intervalo_pedidos_dias,15
+janela_consumo_dias,90
+estoque_minimo_padrao,10
+margem_alerta,2
+incluir_simulado,sim
+usar_compras,não

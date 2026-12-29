@@ -1,0 +1,22 @@
+# clasp: credenciais e configuração local (contêm IDs e tokens)
+.clasprc.json
+.clasp.json
+
+# Node.js (testes de Calculos.js)
+node_modules/
+npm-debug.log*
+coverage/
+
+# Dados locais e arquivos da empresa
+*.ods
+*.xlsx
+*.xls
+*.csv
+# Exceção: base sintética (dados fictícios) da pasta datasinth/
+!datasinth/csv/*.csv
+.env
+.env.*
+
+# Sistema
+.DS_Store
+Thumbs.db

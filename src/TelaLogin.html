@@ -1,0 +1,46 @@
+<script>
+/**
+ * TelaLogin.html
+ * Entrada no app: e-mail -> código de 8 dígitos -> sessão de 30 dias neste aparelho.
+ */
+registrarTela('login', {
+  abrir: function (area) {
+    var email = el('input', { type: 'email', autocomplete: 'email', placeholder: 'seu.email@gmail.com', required: true });
+    var botaoCodigo = el('button', { class: 'botao principal', type: 'button' }, 'Receber código');
+    var codigo = el('input', { type: 'text', inputmode: 'numeric', maxlength: '8', autocomplete: 'one-time-code', placeholder: '8 dígitos' });
+    var botaoEntrar = el('button', { class: 'botao principal', type: 'button' }, 'Entrar');
+    var etapaCodigo = el('div', { class: 'oculto' }, [
+      campo('Código recebido por e-mail', codigo),
+      botaoEntrar,
+      el('p', { class: 'dica' }, 'Não chegou? Confira o spam ou clique em "Receber código" de novo.')
+    ]);
+
+    botaoCodigo.addEventListener('click', function () {
+      gravarComBotao(botaoCodigo, function () {
+        return chamarSemSessao('pedirCodigo', email.value).then(function (r) {
+          mostrarAviso(r.mensagem, 'ok');
+          etapaCodigo.classList.remove('oculto');
+          codigo.focus();
+        });
+      });
+    });
+
+    botaoEntrar.addEventListener('click', function () {
+      gravarComBotao(botaoEntrar, function () {
+        return chamarSemSessao('entrar', email.value, codigo.value).then(function (r) {
+          guardarToken(r.token);
+          aposEntrar(r.usuario);
+        });
+      });
+    });
+
+    area.appendChild(el('section', { class: 'cartao' }, [
+      el('h2', {}, 'Entrar'),
+      el('p', {}, 'Informe o e-mail cadastrado. Vamos mandar um código de acesso.'),
+      campo('E-mail', email),
+      botaoCodigo,
+      etapaCodigo
+    ]));
+  }
+});
+</script>

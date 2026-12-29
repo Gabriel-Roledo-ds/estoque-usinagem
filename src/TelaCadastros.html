@@ -1,0 +1,289 @@
+<script>
+/**
+ * TelaCadastros.html
+ * Fica no menu Cadastros (seção 7). Cada cadastro abre direto pelo menu:
+ * itens, máquinas e uso comum, categorias, usuários e configurações.
+ * Incluir, editar, desativar e reativar. Usuários tem tela própria: só o administrador altera (D48). No item também dá para enviar a foto.
+ */
+registrarTela('cadastros', {
+  abrir: function (area, parametros) {
+    var tabela = parametros.tabela || 'itens';
+    garantirDadosRecentes().then(function () {
+      if (tabela === 'configuracoes') telaConfiguracoes(area);
+      else if (tabela === 'usuarios') telaUsuarios(area);
+      else telaCadastro(area, tabela);
+    }).catch(function (erro) { area.innerHTML = ''; mostrarAviso(erro.message, 'erro'); });
+  }
+});
+
+function telaCadastro(area, tabela) {
+  area.innerHTML = '';
+  var cartao = el('section', { class: 'cartao' });
+  var formulario = el('div');
+  var lista = el('ul', { class: 'lista' });
+  var busca = el('input', { type: 'search', placeholder: 'Buscar' });
+  var botaoNovo = el('button', { type: 'button', class: 'botao principal' }, '+ Cadastrar novo');
+
+  function abrirFormulario(registro) {
+    formulario.innerHTML = '';
+    formulario.appendChild(formularioCadastro(tabela, registro, function () {
+      formulario.innerHTML = '';
+      desenhar();
+    }, function () { formulario.innerHTML = ''; }));
+    if (tabela === 'itens' && registro && registro.id) formulario.appendChild(caixaFoto(registro, desenhar));
+    formulario.scrollIntoView({ block: 'nearest' });
+  }
+
+  function desenhar() {
+    lista.innerHTML = '';
+    var registros = (App.dados[tabela] || []).filter(function (r) {
+      return combinaBusca(busca.value, nomeDe(tabela, r) + ' ' + (r.fornecedor || ''));
+    }).sort(function (a, b) {
+      if (a.ativo !== b.ativo) return a.ativo === 'sim' ? -1 : 1;
+      return String(nomeDe(tabela, a)).localeCompare(String(nomeDe(tabela, b)));
+    });
+    registros.forEach(function (r) { lista.appendChild(linhaCadastro(tabela, r, abrirFormulario, desenhar)); });
+    if (!registros.length) lista.appendChild(el('li', { class: 'secundario' }, 'Nada cadastrado.'));
+  }
+
+  botaoNovo.addEventListener('click', function () { abrirFormulario({}); });
+  busca.addEventListener('input', desenhar);
+  if (tabela === 'maquinas') cartao.appendChild(el('p', { class: 'dica' }, 'Locais de "Em uso". "Uso comum" é para ferramentas de fácil acesso a todos, sem máquina fixa.'));
+  cartao.appendChild(botaoNovo);
+  cartao.appendChild(formulario);
+  cartao.appendChild(busca);
+  cartao.appendChild(lista);
+  area.appendChild(cartao);
+  if (tabela === 'itens') mostrarCaixaBaseExemplo(cartao, botaoNovo);
+  desenhar();
+}
+
+function linhaCadastro(tabela, r, abrirFormulario, desenhar) {
+  var depois = function (resp) { atualizarNaLista(tabela, resp.registro); mostrarAviso(resp.mensagem, 'ok'); desenhar(); };
+  var acoes = el('div', { class: 'linha-botoes' }, [
+    el('button', { type: 'button', class: 'botao pequeno', onclick: function () { abrirFormulario(r); } }, 'Editar')
+  ]);
+  if (r.ativo === 'sim') {
+    acoes.appendChild(botaoConfirmar('Desativar', 'Clique de novo para desativar', 'perigo', function () {
+      return chamar('desativarCadastro', tabela, r.id).then(depois);
+    }));
+  } else {
+    acoes.appendChild(botaoConfirmar('Reativar', 'Clique de novo para reativar', '', function () {
+      return chamar('reativarCadastro', tabela, r.id).then(depois);
+    }));
+  }
+  return el('li', { class: r.ativo === 'sim' ? '' : 'inativo' }, [
+    tabela === 'itens' ? fotoDoItem(r) : null,
+    el('div', { class: 'principal-texto' }, [
+      el('div', {}, nomeDe(tabela, r) + (r.ativo === 'sim' ? '' : ' (desativado)')),
+      detalheCadastro(tabela, r),
+      acoes
+    ])
+  ]);
+}
+
+/** Uma linha de detalhe abaixo do nome, conforme o cadastro. */
+function detalheCadastro(tabela, r) {
+  var texto = '';
+  if (tabela === 'itens') {
+    var categoria = (buscarNaLista('categorias', r.categoria_id) || {}).nome || 'sem categoria';
+    texto = categoria + (r.fornecedor ? ' · ' + r.fornecedor : '') +
+      ' · mínimo ' + (r.estoque_minimo === '' ? 'não definido' : r.estoque_minimo) +
+      ' · total ' + r.total + ' · ' + (r.valor_unitario === '' ? 'sem valor' : dinheiro(r.valor_unitario));
+  } else if (tabela === 'maquinas') {
+    texto = r.setor;
+  } else if (tabela === 'categorias' && r.consumivel === 'sim') {
+    texto = 'consumível';
+  }
+  return texto ? el('div', { class: 'secundario' }, texto) : null;
+}
+
+/* ---------- Usuários (D48) ---------- */
+
+function telaUsuarios(area) {
+  area.innerHTML = '';
+  var souAdministrador = App.dados.usuario.admin;
+  var formulario = el('div');
+  var redesenhar = function () { telaUsuarios(area); };
+  var editar = function (usuario) {
+    formulario.innerHTML = '';
+    formulario.appendChild(formularioCadastro('usuarios', usuario, redesenhar, function () { formulario.innerHTML = ''; }));
+    formulario.scrollIntoView({ block: 'nearest' });
+  };
+  var usuarios = App.dados.usuarios.slice().sort(ordemDosUsuarios);
+  area.appendChild(el('section', { class: 'cartao' }, [
+    el('div', { class: 'titulo-relatorio' }, [
+      el('h2', {}, 'Quem pode entrar'),
+      souAdministrador ? el('button', { type: 'button', class: 'botao laranja', onclick: function () { editar({}); } }, '+ Conceder acesso') : null
+    ]),
+    souAdministrador ? null : el('p', { class: 'dica' }, 'Só o administrador (' + nomeDoAdministrador() + ') concede ou retira acesso.'),
+    formulario,
+    el('div', {}, usuarios.map(function (u) { return linhaDeUsuario(u, souAdministrador, editar, redesenhar); }))
+  ]));
+}
+
+/** Administrador primeiro, depois quem tem acesso e, no fim, quem não tem. */
+function ordemDosUsuarios(a, b) {
+  var peso = function (u) { return u.admin === 'sim' ? 0 : (u.ativo === 'sim' ? 1 : 2); };
+  return peso(a) - peso(b) || a.nome.localeCompare(b.nome);
+}
+
+function nomeDoAdministrador() {
+  return (App.dados.usuarios.filter(function (u) { return u.admin === 'sim'; })[0] || { nome: '?' }).nome;
+}
+
+function linhaDeUsuario(u, souAdministrador, editar, redesenhar) {
+  var selo = u.admin === 'sim' ? ['azul', 'Administrador'] : (u.ativo === 'sim' ? ['verde', 'Com acesso'] : ['cinza', 'Sem acesso']);
+  return el('div', { class: 'linha-usuario' }, [
+    el('div', {}, [el('strong', {}, u.nome), el('div', { class: 'secundario' }, u.email)]),
+    el('div', {}, el('span', { class: 'selo ' + selo[0] }, selo[1])),
+    el('div', { class: 'linha-botoes' }, souAdministrador ? botoesDoUsuario(u, editar, redesenhar) : [])
+  ]);
+}
+
+function botoesDoUsuario(u, editar, redesenhar) {
+  var botao = function (texto, classe, acao) { return el('button', { type: 'button', class: 'botao pequeno ' + classe, onclick: acao }, texto); };
+  var depois = function (r) { atualizarNaLista('usuarios', r.registro); redesenhar(); mostrarAviso(r.mensagem, 'ok'); };
+  if (u.ativo !== 'sim') {
+    return [botaoConfirmar('Devolver acesso', 'Clique de novo para devolver', '', function () { return chamar('reativarCadastro', 'usuarios', u.id).then(depois); })];
+  }
+  var botoes = [botao('Editar', '', function () { editar(u); })];
+  if (u.admin === 'sim') return botoes;
+  return botoes.concat([
+    botao('Tornar administrador', '', function () { confirmarAdministracao(u, redesenhar); }),
+    botao('Retirar acesso', 'perigo', function () {
+      confirmarEmJanela('Retirar o acesso de ' + u.nome + '?', 'A sessão termina na hora, em todos os aparelhos. Os registros feitos por ' + u.nome +
+        ' continuam no Histórico, e o acesso pode ser devolvido depois.', 'Retirar acesso', 'perigo', function () {
+        return chamar('desativarCadastro', 'usuarios', u.id).then(depois);
+      });
+    })
+  ]);
+}
+
+function confirmarAdministracao(u, redesenhar) {
+  confirmarEmJanela('Tornar ' + u.nome + ' administrador?', 'Só ' + u.nome + ' vai poder conceder e retirar acesso. ' +
+    'Você continua usando o app, mas deixa de administrar os usuários.', 'Passar a administração', 'laranja', function () {
+    return chamar('passarAdministracao', u.id).then(function (r) {
+      App.dados.usuarios = r.usuarios;
+      App.dados.usuario.admin = false;
+      redesenhar();
+      mostrarAviso(r.mensagem, 'ok');
+    });
+  });
+}
+
+/* ---------- Configurações (decisões de negócio editáveis) ---------- */
+
+function telaConfiguracoes(area) {
+  area.innerHTML = '';
+  var config = App.dados.config;
+  var minimo = el('input', { type: 'number', inputmode: 'numeric', min: '0', step: '1', value: String(config.estoque_minimo_padrao) });
+  var margem = el('input', { type: 'number', inputmode: 'numeric', min: '0', step: '1', value: String(config.margem_alerta) });
+  var compras = botoesEscolha([{ valor: 'não', texto: 'Desligadas' }, { valor: 'sim', texto: 'Ligadas' }], comprasLigadas() ? 'sim' : 'não');
+  var botao = el('button', { type: 'button', class: 'botao principal' }, 'Salvar configurações');
+  function lerCampos() {
+    return { estoque_minimo_padrao: minimo.value, margem_alerta: margem.value, usar_compras: compras.valor() };
+  }
+  var original = lerCampos(); // o servidor grava só o que mudou (D41)
+  botao.addEventListener('click', function () {
+    gravarComBotao(botao, function () {
+      return chamar('salvarConfiguracoes', lerCampos(), original).then(function (r) {
+        return recarregarDados().then(function () {
+          telaConfiguracoes(area);
+          mostrarAviso(r.mensagem, 'ok');
+        });
+      }, function (erro) {
+        return seOutraPessoaMudou(erro, function () { telaConfiguracoes(area); });
+      });
+    });
+  });
+  area.appendChild(el('section', { class: 'cartao' }, [
+    campo('Estoque mínimo padrão', minimo, 'Vem preenchido ao cadastrar um item novo.'),
+    campo('Margem de alerta "perto do mínimo"', margem, 'Fica amarelo quando o estoque total está até esta quantidade acima do mínimo. Cada item pode ter a sua margem.'),
+    campo('Compras', compras.elemento, 'Lista de compras, controle de pedidos e sugestão de compra. Desligadas, ficam escondidas; nada é apagado.'),
+    botao
+  ]));
+}
+
+/* ---------- Base de exemplo, só na planilha de teste (D37) ---------- */
+
+/** Planilha sem itens: caixa de gerar, logo abaixo de "Cadastrar novo". Com dados simulados: caixa de refazer, no fim. */
+function mostrarCaixaBaseExemplo(cartao, botaoNovo) {
+  if (!(App.dados.itens || []).length) botaoNovo.insertAdjacentElement('afterend', caixaGerarBase());
+  else if (App.dados.config.incluir_simulado === 'sim') cartao.appendChild(caixaRefazerBase());
+}
+
+function caixaGerarBase() {
+  return el('div', { class: 'mini-form' }, [
+    el('p', {}, 'Planilha de teste vazia? Gere itens, máquinas, movimentos e pedidos fictícios, de janeiro de 2025 até ontem, ' +
+      'para ver os relatórios e comparar os anos. Tudo fica marcado como simulado. Pode levar alguns minutos.'),
+    botaoDaBase('Gerar base de exemplo (desde 2025)', 'Clique de novo para gerar', '', 'gerarDadosDeExemploPelaTela')
+  ]);
+}
+
+function caixaRefazerBase() {
+  return el('details', { class: 'mini-form' }, [
+    el('summary', {}, 'Base de exemplo (planilha de teste)'),
+    el('p', {}, 'Troca todos os dados por uma base fictícia nova, de janeiro de 2025 até ontem.'),
+    el('p', {}, 'Apaga itens, máquinas, pedidos e registros, inclusive os que você fez testando. ' +
+      'Usuários, categorias e configurações ficam. Antes, o app guarda um backup no Drive. Pode levar alguns minutos.'),
+    botaoDaBase('Refazer base de exemplo', 'Clique de novo para apagar e refazer', 'perigo', 'refazerBaseDeExemplo')
+  ]);
+}
+
+function botaoDaBase(texto, textoConfirmar, classe, funcaoDoServidor) {
+  return botaoConfirmar(texto, textoConfirmar, classe, function () {
+    return chamar(funcaoDoServidor).then(function (r) {
+      return recarregarDados().then(function () {
+        mostrarTela('cadastros', { tabela: 'itens' });
+        mostrarAviso(r.mensagem, 'ok'); // depois de trocar de tela, para o aviso continuar visível
+      });
+    });
+  });
+}
+
+/* ---------- Foto do item ---------- */
+
+function caixaFoto(item, aoSalvar) {
+  var arquivo = el('input', { type: 'file', accept: 'image/*' });
+  var previa = el('img', { class: item.foto_id ? '' : 'oculto', src: fotoUrl(item.foto_id), alt: 'Foto atual', style: 'max-width:160px;border-radius:6px' });
+  var botao = el('button', { type: 'button', class: 'botao' }, 'Enviar foto');
+  botao.addEventListener('click', function () {
+    if (!arquivo.files || !arquivo.files[0]) { mostrarAviso('Escolha ou tire uma foto primeiro.', 'erro'); return; }
+    gravarComBotao(botao, function () {
+      return reduzirFoto(arquivo.files[0], 600).then(function (base64) {
+        return chamar('salvarFotoItem', item.id, base64, 'image/jpeg');
+      }).then(function (r) {
+        atualizarNaLista('itens', r.registro);
+        previa.src = fotoUrl(r.registro.foto_id);
+        previa.classList.remove('oculto');
+        mostrarAviso(r.mensagem, 'ok');
+        if (aoSalvar) aoSalvar();
+      });
+    });
+  });
+  return el('div', { class: 'mini-form' }, [el('h3', {}, 'Foto do item'), previa, campo('Escolher ou tirar foto', arquivo), botao]);
+}
+
+/** Reduz a foto no próprio aparelho (lado maior = "tamanho" px) e devolve em base64 (JPG). */
+function reduzirFoto(arquivo, tamanho) {
+  return new Promise(function (resolver, rejeitar) {
+    var leitor = new FileReader();
+    leitor.onerror = function () { rejeitar(new Error('Não consegui ler a foto.')); };
+    leitor.onload = function () {
+      var imagem = new Image();
+      imagem.onerror = function () { rejeitar(new Error('Arquivo de imagem inválido.')); };
+      imagem.onload = function () {
+        var escala = Math.min(1, tamanho / Math.max(imagem.width, imagem.height));
+        var tela = document.createElement('canvas');
+        tela.width = Math.round(imagem.width * escala);
+        tela.height = Math.round(imagem.height * escala);
+        tela.getContext('2d').drawImage(imagem, 0, 0, tela.width, tela.height);
+        resolver(tela.toDataURL('image/jpeg', 0.8).split(',')[1]);
+      };
+      imagem.src = leitor.result;
+    };
+    leitor.readAsDataURL(arquivo);
+  });
+}
+</script>

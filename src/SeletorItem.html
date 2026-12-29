@@ -1,0 +1,126 @@
+<script>
+/**
+ * SeletorItem.html
+ * Escolha de item, igual em todas as telas (seção 7): caixa de categoria e busca por código ou descrição.
+ * A lista mostra foto, descrição, código e estoque total. Tem "Cadastrar novo" para incluir o item sem sair da tela.
+ *
+ * Teclado (D22): setas ↑ ↓ andam pela lista e Enter escolhe.
+ *
+ * Uso: var s = criarSeletorItem({aoEscolher: function (item) {...}}); area.appendChild(s.elemento);
+ * Opções: filtro(item) mostra só alguns itens; textoVazio, quando nenhum passa no filtro; semNovo esconde "Cadastrar novo";
+ *         quantidade = {campo, texto}: o número à direita (padrão: o total do item).
+ */
+function criarSeletorItem(opcoes) {
+  opcoes = opcoes || {};
+  var LIMITE = 40;
+  var quantidade = opcoes.quantidade || { campo: 'total', texto: 'total' };
+  // destaque = posição do item marcado pelas setas do teclado (D22); achados = itens mostrados agora.
+  var estado = { categoria: '', busca: '', escolhido: null, destaque: 0, achados: [] };
+  var caixa = el('div', { class: 'seletor-item' });
+  var categoria = seletor([{ valor: '', texto: 'Todas as categorias' }].concat(ativos('categorias').map(function (c) {
+    return { valor: c.id, texto: c.nome };
+  })), '');
+  var busca = el('input', { type: 'search', placeholder: 'Buscar por código ou descrição' });
+  var lista = el('ul', { class: 'lista' });
+  var areaNovo = el('div');
+  var escolhido = el('div', { class: 'oculto' });
+  var areaBusca = el('div', {}, [el('div', { class: 'filtros' }, [campo('Categoria', categoria), campo('Busca', busca)]), lista, areaNovo]);
+
+  function filtrar() {
+    return ativos('itens').filter(opcoes.filtro || function () { return true; }).filter(function (item) {
+      if (estado.categoria && Number(item.categoria_id) !== Number(estado.categoria)) return false;
+      return combinaBusca(estado.busca, [item.codigo, item.descricao].join(' '));
+    }).sort(function (a, b) { return String(a.descricao).localeCompare(String(b.descricao)); });
+  }
+
+  function linhaItem(item, destacado) {
+    return el('li', { class: 'clicavel' + (destacado ? ' destacado' : ''), onclick: function () { escolher(item); } }, [
+      fotoDoItem(item),
+      el('div', { class: 'principal-texto' }, [
+        el('div', {}, item.descricao),
+        el('div', { class: 'secundario' }, item.codigo ? 'Cód. ' + item.codigo : 'Sem código')
+      ]),
+      el('div', { class: 'num' }, [el('strong', {}, String(item[quantidade.campo])), el('div', { class: 'secundario' }, quantidade.texto)])
+    ]);
+  }
+
+  function desenharLista() {
+    lista.innerHTML = '';
+    var achados = filtrar();
+    estado.achados = achados.slice(0, LIMITE);
+    if (estado.destaque >= estado.achados.length) estado.destaque = Math.max(0, estado.achados.length - 1);
+    estado.achados.forEach(function (item, k) { lista.appendChild(linhaItem(item, k === estado.destaque)); });
+    if (achados.length > LIMITE) {
+      lista.appendChild(el('li', { class: 'secundario' }, 'Mostrando ' + LIMITE + ' de ' + achados.length + '. Refine a busca.'));
+    }
+    if (!achados.length) {
+      var semNenhum = opcoes.textoVazio && !ativos('itens').some(opcoes.filtro);
+      lista.appendChild(el('li', { class: 'secundario' }, semNenhum ? opcoes.textoVazio : 'Nenhum item encontrado.'));
+    }
+    if (opcoes.semNovo) return;
+    lista.appendChild(el('li', {
+      class: 'clicavel',
+      onclick: function () {
+        areaNovo.innerHTML = '';
+        var inicial = { descricao: estado.busca, categoria_id: estado.categoria };
+        areaNovo.appendChild(formularioCadastro('itens', inicial, function (novo) {
+          areaNovo.innerHTML = '';
+          escolher(novo);
+        }, function () { areaNovo.innerHTML = ''; }));
+        areaNovo.scrollIntoView({ block: 'nearest' });
+      }
+    }, el('strong', {}, '+ Cadastrar novo item')));
+  }
+
+  function escolher(item) {
+    estado.escolhido = item;
+    areaBusca.classList.add('oculto');
+    escolhido.classList.remove('oculto');
+    escolhido.innerHTML = '';
+    escolhido.appendChild(el('ul', { class: 'lista' }, [linhaItem(item)]));
+    escolhido.appendChild(el('button', { type: 'button', class: 'botao pequeno', onclick: limpar }, 'Trocar item'));
+    if (opcoes.aoEscolher) opcoes.aoEscolher(item);
+  }
+
+  function limpar() {
+    estado.escolhido = null;
+    escolhido.classList.add('oculto');
+    areaBusca.classList.remove('oculto');
+    desenharLista();
+    focarNoComputador(busca);
+    if (opcoes.aoEscolher) opcoes.aoEscolher(null);
+  }
+
+  /** Teclado (D22): setas andam pela lista, Enter escolhe o item marcado. */
+  function teclaNaBusca(e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      var passo = e.key === 'ArrowDown' ? 1 : -1;
+      estado.destaque = Math.min(Math.max(estado.destaque + passo, 0), Math.max(estado.achados.length - 1, 0));
+      desenharLista();
+      var marcado = lista.querySelector('.destacado');
+      if (marcado) marcado.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && estado.achados[estado.destaque]) {
+      e.preventDefault();
+      escolher(estado.achados[estado.destaque]);
+    }
+  }
+
+  categoria.addEventListener('change', function () { estado.categoria = categoria.value; estado.destaque = 0; desenharLista(); });
+  busca.addEventListener('input', function () { estado.busca = busca.value; estado.destaque = 0; desenharLista(); });
+  busca.addEventListener('keydown', teclaNaBusca);
+  desenharLista();
+  caixa.appendChild(el('div', {}, [escolhido, areaBusca]));
+  return {
+    elemento: caixa,
+    item: function () { return estado.escolhido; },
+    escolher: escolher,
+    limpar: limpar,
+    focar: function () { focarNoComputador(busca); },
+    atualizar: function () {
+      if (estado.escolhido) escolher(buscarNaLista('itens', estado.escolhido.id) || estado.escolhido);
+      else desenharLista();
+    }
+  };
+}
+</script>
