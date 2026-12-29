@@ -1,4 +1,4 @@
-// Números do ano, perdas e pedidos em aberto (D43): as mesmas contas dos relatórios, em outra chamada.
+// Números do ano, perdas e pedidos em aberto: as mesmas contas dos relatórios, em outra chamada.
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');

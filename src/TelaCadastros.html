@@ -1,9 +1,9 @@
 <script>
 /**
  * TelaCadastros.html
- * Fica no menu Cadastros (seção 7). Cada cadastro abre direto pelo menu:
+ * Fica no menu Cadastros. Cada cadastro abre direto pelo menu:
  * itens, máquinas e uso comum, categorias, usuários e configurações.
- * Incluir, editar, desativar e reativar. Usuários tem tela própria: só o administrador altera (D48). No item também dá para enviar a foto.
+ * Incluir, editar, desativar e reativar. Usuários tem tela própria: só o administrador altera. No item também dá para enviar a foto.
  */
 registrarTela('cadastros', {
   abrir: function (area, parametros) {
@@ -98,7 +98,7 @@ function detalheCadastro(tabela, r) {
   return texto ? el('div', { class: 'secundario' }, texto) : null;
 }
 
-/* ---------- Usuários (D48) ---------- */
+/* ---------- Usuários ---------- */
 
 function telaUsuarios(area) {
   area.innerHTML = '';
@@ -184,7 +184,7 @@ function telaConfiguracoes(area) {
   function lerCampos() {
     return { estoque_minimo_padrao: minimo.value, margem_alerta: margem.value, usar_compras: compras.valor() };
   }
-  var original = lerCampos(); // o servidor grava só o que mudou (D41)
+  var original = lerCampos(); // o servidor grava só o que mudou
   botao.addEventListener('click', function () {
     gravarComBotao(botao, function () {
       return chamar('salvarConfiguracoes', lerCampos(), original).then(function (r) {
@@ -205,7 +205,7 @@ function telaConfiguracoes(area) {
   ]));
 }
 
-/* ---------- Base de exemplo, só na planilha de teste (D37) ---------- */
+/* ---------- Base de exemplo, só na planilha de teste ---------- */
 
 /** Planilha sem itens: caixa de gerar, logo abaixo de "Cadastrar novo". Com dados simulados: caixa de refazer, no fim. */
 function mostrarCaixaBaseExemplo(cartao, botaoNovo) {

@@ -1,6 +1,4 @@
-# Roda a cada pull request e a cada push na main.
-# Se algum passo falhar, o PR fica com um X vermelho e não deve entrar.
-# Para ver o resultado pelo celular: abra o PR e toque em "Checks".
+# Roda os testes a cada pull request e a cada mudança na main.
 name: CI
 
 on:

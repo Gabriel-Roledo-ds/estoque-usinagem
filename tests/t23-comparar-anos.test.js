@@ -1,4 +1,4 @@
-// Comparar anos (D28): baixas de um ano contra as de outro, mês a mês.
+// Comparar anos: baixas de um ano contra as de outro, mês a mês.
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');
@@ -33,7 +33,7 @@ test('2 anos de dados: cada mês e o acumulado batem com o relatório de Ferrame
   assert.strictEqual(r.acumulado.b, app.gerarRelatorioFerramentas(tk, { inicio: '2025-01-01', fim: '2025-12-16' }).total_baixas);
   assert.strictEqual(r.acumulado.variacao, Math.round((r.acumulado.a - r.acumulado.b) / r.acumulado.b * 1000) / 10);
 
-  // Por motivo e por categoria (D36): o mesmo período dos quadros, e as linhas somam o que está neles.
+  // Por motivo e por categoria: o mesmo período dos quadros, e as linhas somam o que está neles.
   var soma = function (linhas, lado) { return linhas.reduce(function (t, l) { return t + l[lado]; }, 0); };
   [r.por_motivo, r.por_categoria].forEach(function (linhas) {
     assert.strictEqual(soma(linhas, 'a'), r.acumulado.a);

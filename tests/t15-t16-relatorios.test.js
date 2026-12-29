@@ -1,4 +1,4 @@
-// Relatórios (seção 8): Ferramentas e insumos, Máquinas e justificativa de compra.
+// Relatórios: Ferramentas e insumos, Máquinas e justificativa de compra.
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');
@@ -27,7 +27,7 @@ test('Ferramentas: baixas por mês e motivo, por item, por motivo e máquina, po
   var s = comBaixas();
   var r = s.app.gerarRelatorioFerramentas(s.token, {});
   assert.strictEqual(r.total_baixas, 5);
-  // Só as contagens: o "parcial" de cada mês depende de hoje e é testado no t08 (D27).
+  // Só as contagens: o "parcial" de cada mês depende de hoje e é testado no t08.
   var meses = JSON.parse(JSON.stringify(r.meses.map(function (m) { return { mes: m.mes, baixas: m.baixas, desgaste: m.desgaste, quebra: m.quebra, extravio: m.extravio }; })));
   assert.deepStrictEqual(meses, [
     { mes: '2026-11', baixas: 1, desgaste: 1, quebra: 0, extravio: 0 },
@@ -59,7 +59,7 @@ test('Máquinas: baixas e R$ por máquina de uso, motivo, categoria e turno, sem
   r.por_maquina.forEach(function (l) { porMaquina[l.maquina] = l.quantidade; });
   assert.deepStrictEqual(porMaquina, { M1: 3, M2: 1, 'Não identificada': 1 });
   assert.strictEqual(r.por_categoria[0].categoria, 'Broca / Ponta');
-  assert.strictEqual(r.por_operador, undefined); // registrar por funcionário é contra a norma (D16)
+  assert.strictEqual(r.por_operador, undefined); // nenhum relatório é por pessoa
   assert.strictEqual(r.por_motivo[0].motivo, 'quebra');
 
   assert.strictEqual(s.app.gerarRelatorioMaquinas(s.token, { setor: 'Torno CNC' }).total_baixas, 1);
@@ -81,7 +81,7 @@ test('tempos médios dos pedidos feitos no período', function () {
   assert.strictEqual(t.completo_media_dias, 24);          // 01/11 até 25/11
 });
 
-test('justificativa reproduz o exemplo da seção 8 (pedir 10, e não 5), com estoque total', function () {
+test('justificativa reproduz o exemplo de docs/regras.md (pedir 10, e não 5), com estoque total', function () {
   carregar.definirAgora('2026-11-16T12:00:00Z');
   var s = cenario();
   s.app.salvarCadastro(s.token, 'itens', { id: 1, codigo: '0001', categoria_id: 2, descricao: 'Broca 8 mm', fornecedor: 'Fornecedor Alfa', valor_unitario: 10, estoque_minimo: 2 });

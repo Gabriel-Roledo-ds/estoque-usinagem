@@ -1,6 +1,6 @@
 /**
  * Relatorios.js
- * Relatórios de Ferramentas e insumos, de Máquinas e justificativa de compra (seção 8).
+ * Relatórios de Ferramentas e insumos, de Máquinas e justificativa de compra.
  * As contas estão em Calculos.js; aqui se lê a planilha e se colocam os nomes.
  */
 
@@ -34,7 +34,7 @@ function gerarRelatorioFerramentas(token, filtro) {
 }
 
 /**
- * Comparar anos (D28): baixas de um ano contra as de outro, mês a mês.
+ * Comparar anos: baixas de um ano contra as de outro, mês a mês.
  * filtro = {ano, ano_comparado, medida: 'unidades' ou 'reais', categoria_id, item_id}; vazio = o ano atual e o anterior.
  */
 function compararAnos(token, filtro) {
@@ -132,7 +132,7 @@ function itensDoFiltro_(itens, filtro) {
   return permitidos;
 }
 
-/* ---------- Lista de registros e ficha (D25) ---------- */
+/* ---------- Lista de registros e ficha ---------- */
 
 var LIMITE_REGISTROS = 500;
 
@@ -237,7 +237,7 @@ function detalheJustificativa(token, itemId, quantidadeInformada) {
 }
 
 /**
- * Desde quando a sugestão precisa dos movimentos (D26): a janela de consumo e, se pedido,
+ * Desde quando a sugestão precisa dos movimentos: a janela de consumo e, se pedido,
  * o início do mês de "meses" meses atrás (gráfico mensal), o que for mais antigo.
  */
 function inicioDaJanela_(config, hoje, meses) {
@@ -248,7 +248,7 @@ function inicioDaJanela_(config, hoje, meses) {
 
 /**
  * Lê uma vez tudo o que a justificativa usa.
- * desde: só os movimentos a partir dessa data (D26). O saldo e o primeiro movimento vêm da aba saldos.
+ * desde: só os movimentos a partir dessa data. O saldo e o primeiro movimento vêm da aba saldos.
  */
 function baseJustificativa_(desde) {
   var config = lerConfig_();

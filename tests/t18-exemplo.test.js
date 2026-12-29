@@ -6,7 +6,7 @@ var carregar = require('./carregar');
 test('gera itens, máquinas, pedidos e movimentos simulados sem saldo negativo', function () {
   carregar.definirAgora('2026-12-16T12:00:00Z');
   var s = carregar.appComSessao();
-  s.app.salvarConfiguracoes(s.token, { estoque_minimo_padrao: 10, margem_alerta: 2, usar_compras: 'sim' }); // D18
+  s.app.salvarConfiguracoes(s.token, { estoque_minimo_padrao: 10, margem_alerta: 2, usar_compras: 'sim' });
   var r = s.app.gerarDadosDeExemplo();
   assert.strictEqual(r.itens, 21);
   assert.ok(r.movimentos >= 2500 && r.movimentos <= 3500, 'movimentos: ' + r.movimentos);
@@ -27,7 +27,7 @@ test('gera itens, máquinas, pedidos e movimentos simulados sem saldo negativo',
   var pedidos = s.app.listarPedidos(s.token).pedidos;
   assert.ok(pedidos.every(function (p) { return p.linhas.length >= 1 && p.linhas.length <= 6; }));
   assert.ok(pedidos.some(function (p) { return p.aberto; }));
-  // O item do exemplo da seção 8 aparece com sugerido 10 e estoque total 4.
+  // O item do exemplo de docs/regras.md aparece com sugerido 10 e estoque total 4.
   var exemplo = s.app.justificativaCompra(s.token).itens.filter(function (i) { return i.codigo === '000999'; })[0];
   assert.strictEqual(exemplo.sugerido, 10);
   assert.strictEqual(exemplo.estoque_total, 4);

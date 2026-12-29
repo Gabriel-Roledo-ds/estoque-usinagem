@@ -1,6 +1,6 @@
 /**
  * Simulacao.js
- * Base de exemplo para a planilha de teste (D37): itens, máquinas, pedidos e movimentos de 01/01/2025 até ontem,
+ * Base de exemplo, com dados fictícios: itens, máquinas, pedidos e movimentos de 01/01/2025 até ontem,
  * para mostrar todas as telas e o Comparar anos. Nada aqui é dado real: tudo é fictício.
  *
  * Como usar:
@@ -8,7 +8,7 @@
  * - planilha que já tem a base de exemplo: "Refazer base de exemplo", no mesmo lugar (guarda um backup e troca tudo).
  * Liga "incluir_simulado" no config, para os relatórios mostrarem estes dados.
  *
- * A história que os números contam: em 2026 há menos quebra que em 2025, os preços subiram, o TC-102 quebra mais
+ * Diferenças colocadas de propósito nos dados: em 2026 há menos quebra que em 2025, os preços subiram, o TC-102 quebra mais
  * que as outras máquinas, e dezembro e janeiro são meses fracos.
  */
 
@@ -127,7 +127,7 @@ function montarBaseDeExemplo_() {
     return { codigo: l[0], categoria_id: categorias[l[2]], descricao: l[1], fornecedor: l[3], foto_id: '',
       estoque_minimo: Math.max(2, Math.ceil(l[5])), margem_alerta: '', valor_unitario: l[4], ativo: SIM };
   }));
-  // Item que reproduz o exemplo da seção 8 (mínimo 2): 8 baixas em 30 dias e estoque total 4.
+  // Item do exemplo da Sugestão de compra em docs/regras.md (mínimo 2): 8 baixas em 30 dias e estoque total 4.
   var exemplo = inserirLinhas_('itens', [{
     codigo: '000999', categoria_id: categorias['Broca / Ponta'], descricao: 'BROCA EXEMPLO DA SUGESTAO 6 MM',
     fornecedor: 'Fornecedor Gama', foto_id: '', estoque_minimo: 2, margem_alerta: '', valor_unitario: 22, ativo: SIM
@@ -157,7 +157,7 @@ function montarBaseDeExemplo_() {
   inserirLinhas_('entregas', ctx.entregas);
   ajustarMinimosDeExemplo_(ctx, fichas);
   gravarConfig_('incluir_simulado', SIM);
-  recalcularSaldos_(); // a base entra direto na aba movimentos: refaz o saldo pronto (D26)
+  recalcularSaldos_(); // a base entra direto na aba movimentos: refaz o saldo pronto
   Logger.log('Base de exemplo: ' + (itens.length + 1) + ' itens, ' + ctx.movimentos.length + ' movimentos, ' + ctx.pedidos.length + ' pedidos.');
   return { itens: itens.length + 1, movimentos: ctx.movimentos.length, pedidos: ctx.pedidos.length };
 }
@@ -275,7 +275,7 @@ function sortearMotivo_(ctx, maquinaUso, ano) {
   return r >= 95 ? 'extravio' : 'desgaste';
 }
 
-/** Consumível sai direto do estoque: consumo ou, raramente, extravio (D35). Nem sempre se sabe a máquina. */
+/** Consumível sai direto do estoque: consumo ou, raramente, extravio. Nem sempre se sabe a máquina. */
 function simularConsumo_(ctx, f, dia, turno, hora) {
   var s = ctx.sorteio;
   var extravio = s(25) === 0;
@@ -376,7 +376,7 @@ function ajustarMinimosDeExemplo_(ctx, fichas) {
 
 /* ---------- Peças ---------- */
 
-/** Exemplo da seção 8: 12 entram há 30 dias, 8 vão para Em uso e 8 recebem baixa em 30 dias. Total 4, mínimo 2. */
+/** Exemplo da Sugestão de compra: 12 entram há 30 dias, 8 vão para Em uso e 8 recebem baixa em 30 dias. Total 4, mínimo 2. */
 function simularItemDoExemplo_(ctx, item) {
   var dia = function (n) { return new Date(ctx.agora.getTime() - n * UM_DIA_MS); };
   var maquinas = ctx.maquinas;

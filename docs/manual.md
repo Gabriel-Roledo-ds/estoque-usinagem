@@ -1,109 +1,158 @@
-# Manual de uso: Estoque Usinagem
+# Manual de uso
+
+Para quem usa o app no dia a dia. Se você vai montar a sua própria cópia, comece por [Como reproduzir](como-reproduzir.md).
+
+**Nesta página:** [Entrar](#entrar) · [Palavras do app](#palavras-do-app) · [Registrar](#registrar) · [Corrigir um erro](#corrigir-um-erro) · [Consultar o estoque](#consultar-o-estoque) · [Tela inicial](#tela-inicial) · [Pedidos](#pedidos) · [Relatórios](#relatórios) · [Histórico](#histórico) · [Cadastros](#cadastros) · [Usuários](#usuários) · [Para o dono da planilha](#para-o-dono-da-planilha)
 
 ## Entrar
-1. Abra o link do app (guarde nos favoritos do celular).
-2. Digite o seu e-mail cadastrado e toque em **Receber código**.
-3. Digite o código de 8 dígitos que chegou por e-mail (vale 10 minutos). Você fica conectado 30 dias neste aparelho.
-4. **Sair** (no canto do alto; no celular, no fim do menu; clique duas vezes) encerra o acesso neste aparelho.
+1. Abra o link do app e guarde-o nos favoritos.
+2. Digite o seu e-mail e clique em **Receber código**.
+3. Digite o código de 8 dígitos que chegou por e-mail. Ele vale 10 minutos. Se não achar a mensagem, veja o spam.
 
-## O menu
-No computador, o menu fica no alto: clique num nome para abrir a lista. No celular, toque em **☰**.
-- **Início** (Visão geral): busca de item, no alto. Na faixa azul: estoque total, baixas do mês (contra o mesmo dia do mês passado), baixas do ano, itens abaixo e perto do mínimo e pedidos em aberto. Embaixo: as baixas do mês em R$, dia a dia; a situação das baixas do ano, por motivo; os itens que **acabam primeiro**; e a tendência de cada motivo nos últimos 12 meses. Clique em qualquer número ou gráfico para abrir o detalhe.
-- **Registros**: Entrada, Em uso, Baixa, Transferência e Ajuste.
-- **Estoque**, **Pedidos** (Lista de compras, Controle de pedidos), **Relatórios**, **Histórico** e **Cadastros**.
+Você continua conectado por 30 dias naquele aparelho. Para sair antes, clique em **Sair**, no alto da tela, e clique de novo para confirmar. No celular, **Sair** fica no fim do menu.
 
-Pedidos e Sugestão de compra começam **desligados**. Para usar, ligue em Cadastros > Configurações > Compras. Desligados, nada é apagado.
+Se nenhum código chegar, talvez o seu e-mail ainda não tenha acesso: peça ao administrador do app.
 
-**← Voltar** (no alto da tela e das janelas): volta para onde você estava, com os mesmos filtros. Se houver algo aberto dentro da tela (um item escolhido, um formulário), o primeiro toque fecha isso, e o seguinte sai da tela. O que não foi salvo se perde.
-
-## Ver os registros um a um
-- **Nos relatórios:** clique numa barra, coluna, ponto ou linha de tabela. Abre uma janela com aqueles registros (o total no rodapé é o número clicado). Clique num registro para ver a ficha: data e hora, quem lançou, observação, máquina, turno, motivo, valor e se foi estornado.
-- **Histórico:** tudo o que foi feito no app, separado por dia. Só o dia mais recente vem aberto; clique num dia para abrir ou fechar, e numa ação para ver a ficha. No topo, escolha **Tudo**, **Registros**, **Cadastros**, **Pedidos** ou **Acessos** (quem recebeu ou perdeu acesso, e quem entrou e saiu do app). O período e a pessoa ficam no texto azul à direita: clique nele para mudar os filtros.
-- **PDF:** "Imprimir / salvar PDF" num relatório já sai com o período, os filtros, quem gerou e um quadro "Como ler este relatório", para quem não usa o sistema.
+**Para andar pelo app:** no computador, o menu fica no alto. No celular, toque em **☰**. O botão **← Voltar** leva à tela anterior, com os mesmos filtros. Se houver um formulário ou uma janela aberta, ele fecha isso primeiro, e o que não foi salvo se perde.
 
 ## Palavras do app
-- **Em estoque**: no almoxarifado.
-- **Em uso**: numa máquina ou no **Uso comum** (ferramentas de fácil acesso a todos, sem máquina fixa).
-- **Estoque total** = em estoque + em uso. O mínimo é comparado com o estoque total.
-- **Dura** (coluna do Estoque): quantos dias o estoque total dura no ritmo das baixas dos últimos 90 dias. Em vermelho, quando dura menos que o prazo de entrega: vai faltar antes de o pedido chegar.
-- **Parado há 90 dias**: item com estoque que não teve baixa, Em uso nem transferência em 90 dias. É dinheiro parado na prateleira.
-- **Baixa**: a ferramenta acabou, quebrou ou sumiu. Só a baixa conta como consumo.
+| Termo | Significado |
+|---|---|
+| **Em estoque** | O que está no almoxarifado |
+| **Em uso** | O que está numa máquina ou no uso comum |
+| **Uso comum** | Lugar das ferramentas que não têm máquina fixa e que todos podem pegar |
+| **Estoque total** | Em estoque + em uso. É ele que o app compara com o estoque mínimo |
+| **Baixa** | A ferramenta acabou, quebrou ou sumiu. As contas de consumo usam só as baixas |
+| **Estornar** | Anular um registro feito por engano |
 
-## Registrar (o dia a dia)
-1. No menu, abra **Registros** e escolha o tipo.
-2. Escolha o item: filtre pela categoria ou busque por código ou descrição. Não achou? **+ Cadastrar novo item**.
-3. Preencha o que a tela pedir e toque em **Salvar**. A tela mostra o novo saldo.
-- **Entrada**: chegou no almoxarifado. Se o preço mudou, informe o valor: o cadastro passa a ter o preço novo.
-- **Em uso**: foi para uma máquina ou para o uso comum. Origem **Estoque** (saiu do almoxarifado) ou **Entrada direta** (chegou e foi direto para o local, sem passar pelo estoque).
-- **Transferência**: de um local de Em uso para outro (por exemplo, do uso comum para a D600). Não mexe no estoque total.
-- **Baixa**: escolha de onde (Estoque, Uso comum ou a máquina), a máquina onde estava sendo usada, o turno e o motivo (desgaste, quebra, extravio). Em óleos, fluidos e outros **consumíveis**, o motivo é **Consumo** (usado até o fim) ou **Extravio** (sumiu, vazou ou venceu), e a tela já abre com Consumo. Cadastre o consumível pela embalagem (balde, galão): a quantidade é sempre inteira. Quem define se uma categoria é consumível é o cadastro dela, em **Categorias**. Quando não se sabe a máquina ou o turno, use **Não identificado**. O app não registra quem quebrou: a baixa fica atrelada à máquina.
-- **Ajuste**: corrigir a contagem, sempre com a explicação.
+## Registrar
+1. Abra **Registros** e escolha o tipo.
+2. Escolha o item, pela categoria ou pela busca. Se ele não existir, clique em **+ Cadastrar novo item**.
+3. Preencha os campos e clique em **Salvar**. O app mostra o saldo novo.
+
+| O que aconteceu | Tipo de registro |
+|---|---|
+| Chegou material no almoxarifado | **Entrada** |
+| A ferramenta foi para uma máquina ou para o uso comum | **Em uso** |
+| A ferramenta passou de uma máquina para outra | **Transferência** |
+| A ferramenta acabou, quebrou ou sumiu | **Baixa** |
+| A contagem do almoxarifado não bate com o app | **Ajuste** |
+
+**Entrada.** Se o preço mudou, informe o valor novo. Ele passa a valer também no cadastro do item.
+
+**Em uso.** Em **Origem**, escolha **Estoque** se a ferramenta saiu do almoxarifado, ou **Entrada direta** se ela acabou de chegar e foi direto para a máquina.
+
+**Baixa.** Informe de onde a ferramenta saiu, o turno e o motivo: desgaste, quebra ou extravio. Se ela saiu do estoque ou do uso comum, informe também em qual máquina era usada. Quando não souber a máquina ou o turno, escolha **Não identificada** ou **Não identificado**. O app não pergunta quem quebrou.
+
+**Óleos, fluidos e outros consumíveis.** Os motivos da baixa são **Consumo**, quando foi usado até o fim, e **Extravio**, quando sumiu, vazou ou venceu. Registre por embalagem, como balde ou galão, porque o app só aceita quantidades inteiras.
+
+**Ajuste.** Escolha **Somar ao estoque** ou **Tirar do estoque** e explique o motivo.
+
+## Corrigir um erro
+Nenhum registro é apagado. Você estorna o que está errado e registra de novo do jeito certo.
+
+1. Se acabou de salvar, clique em **Foi engano? Estornar**. Se não, abra o item em **Estoque** e clique em **Estornar** no registro errado.
+2. Explique o que houve e confirme. O saldo volta a ser o de antes.
+
+O app recusa o estorno se as unidades daquele registro já foram usadas em outro. Nesse caso, estorne primeiro os registros mais novos.
 
 ## Consultar o estoque
-- Filtros: local, mínimo (abaixo, perto, acima), categoria e busca.
-- Os quadros no alto mostram o valor do estoque total (separado em estoque e em uso) e o valor das baixas dos últimos 90 dias. Os dois seguem o filtro.
-- A coluna **Em uso** mostra onde o item está (por exemplo, "D600, Uso comum").
-- Clique no item para ver quanto há em cada local, o último envio, o histórico e os pedidos em aberto.
+A tela **Estoque** lista todos os itens. Use a busca e os filtros de local, mínimo, situação e categoria. **Situação** separa os itens parados e os que devem acabar antes da reposição. Os valores no alto acompanham o filtro.
+
+- **Em uso** mostra onde o item está, por exemplo "CC-201, Uso comum".
+- **Dura** estima por quantos dias o estoque total ainda atende, no ritmo de consumo dos últimos 90 dias. Fica em vermelho quando o item deve acabar antes de um novo pedido chegar.
+- **Parado há 90 dias** são os itens com saldo que não tiveram baixa, envio nem transferência nesse tempo.
+
+Clique num item para ver a quantidade em cada local, o último envio, os registros e os pedidos em aberto.
+
+## Tela inicial
+Mostra o valor do estoque total, as baixas do mês e do ano, os itens abaixo do mínimo, os itens que acabam primeiro e como as baixas evoluíram em 12 meses. O valor do mês é comparado com o mesmo dia do mês passado.
+
+Clique num número ou num gráfico para ver de onde ele veio. **Atualizar números** refaz as contas na hora.
 
 ## Pedidos
-**Lista de compras**
-1. Filtre (abaixo do mínimo, perto, todos) e toque em **+ Adicionar**. A quantidade sugerida já vem preenchida e pode ser trocada.
-2. Se quiser, escreva uma observação. A lista fica guardada neste aparelho. O pedido guarda quem o gerou ("Feito por" no Controle).
-3. **Imprimir / salvar PDF** ou **Baixar Word** para anexar no e-mail do Compras.
-4. **Gerar pedido desta lista**: informe o Nº da SC e a data. O pedido vai para o Controle.
+Esta parte começa desligada. Para usar, ligue em **Cadastros > Configurações > Compras**. Desligar de novo não apaga nada.
 
-**Controle de pedidos** (separado do estoque)
-1. Quando o comercial responder: **Aprovar todos**, corrigindo a quantidade de cada item se precisar (0 = recusado).
-2. Quando chegar: **Registrar entrega** no item (pode ser em partes). Depois registre também a **Entrada** no estoque.
-3. **Cancelar o que falta** quando o restante não vier. **Entregas** mostra e desfaz uma entrega errada.
+**Montar um pedido**
+1. Em **Pedidos > Lista de compras**, encontre os itens e clique em **+ Adicionar**. O app sugere a quantidade, e você pode trocá-la.
+2. Clique em **Por quê?** para ver como o app chegou à quantidade e comparar com outra.
+3. Use **Imprimir / salvar PDF** ou **Baixar Word** para enviar a lista ao setor de compras.
+4. Clique em **Gerar pedido desta lista** e informe o número da solicitação de compra (SC) e a data.
+
+Enquanto você não gera o pedido, a lista fica guardada só naquele aparelho.
+
+**Acompanhar um pedido**, em **Pedidos > Controle de pedidos**
+1. Quando a compra for aprovada, clique em **Aprovar todos** e corrija as quantidades que mudaram. Zero quer dizer recusado.
+2. Quando o material chegar, clique em **Registrar entrega**. Pode ser só uma parte.
+3. **Registre também a Entrada em Registros.** A entrega do pedido não aumenta o estoque.
+4. Se o restante não vier mais, clique em **Cancelar o que falta**.
+
+Uma entrega registrada por engano pode ser desfeita em **Entregas**.
 
 ## Relatórios
-- **Sugestão de compra** (com as compras ligadas): fica na **Lista de compras**, que mostra a quantidade sugerida de cada item (pelas baixas dos últimos 90 dias). O botão **Por quê?** do item mostra quanto comprar, o porquê em uma frase, a conta de somar e subtrair, o gráfico e comparar com outra quantidade ("por que 10 e não 5"). A conta completa fica em "Ver a conta detalhada".
-- **Ferramentas e insumos**: na faixa azul, as baixas, o valor, o **custo por desgaste** (R$ das baixas por desgaste), as **perdas** (quebra + extravio), a categoria com maior perda e a máquina com mais gasto. Depois, o valor por motivo, a tendência de cada motivo, as baixas por mês e o gasto por máquina. Embaixo ficam as tabelas: por mês, por máquina, por item (com a média por mês), por turno, ajustes de contagem e tempos dos pedidos.
-- **Máquinas**: baixas e R$ por máquina, motivo (com a % do total), categoria e turno, com filtros de setor e máquina.
-- Os números grandes vêm sem centavos. Passe o mouse para ver o valor exato.
-- **Comparar anos**: as baixas de um ano contra as de outro, mês a mês, em unidades ou R$, com filtro de categoria e item. Os quadros comparam o mesmo período nos dois anos (de 1º de janeiro até hoje); o gráfico tem uma linha por ano.
-- **Imprimir / salvar PDF**: no celular, escolha "Salvar como PDF" na impressão.
+| Relatório | Responde |
+|---|---|
+| **Ferramentas e insumos** | O que foi baixado no período, por que motivo e quanto custou |
+| **Máquinas** | Quais máquinas consomem ou perdem mais |
+| **Comparar anos** | Se o consumo aumentou ou diminuiu de um ano para o outro |
 
-### Exemplo: quantas fresas de topo de 12 mm acabaram nos últimos dois meses?
-1. Relatórios > **Ferramentas e insumos**.
-2. Em **De**, ponha a data de dois meses atrás. Em **Até**, deixe hoje.
-3. Em **Categoria**, escolha Fresa. Em **Item**, escolha a fresa de topo de 12 mm. Toque em **Gerar**.
+- **Perdas** é a soma de quebra e extravio, ou seja, o que não foi desgaste nem consumo normal.
+- Um asterisco no mês indica que ele está incompleto, como o mês atual.
+- Os valores grandes aparecem sem centavos. Passe o mouse para ver o valor exato.
+- Clique numa barra, num ponto ou numa linha para ver os registros somados ali. Clique num registro para ver todos os detalhes.
+- **Imprimir / salvar PDF** gera o relatório com o período, os filtros e uma explicação para quem não conhece o app. No celular, escolha "Salvar como PDF" na janela de impressão.
 
-## Como corrigir um erro
-Nada é apagado. Um registro errado é **estornado** (anulado) e depois registrado de novo do jeito certo.
-1. Logo depois de salvar: **Foi engano? Estornar**. Ou em **Estoque**, abra o item e toque em **Estornar** no histórico.
-2. Escreva o motivo e confirme. O saldo volta como estava.
-- Não dá para estornar se as unidades já foram usadas depois. Estorne primeiro os registros mais novos.
-- Contagem física diferente do sistema: use **Ajuste**, com a explicação.
+**Exemplo: quantas fresas de topo de 12 mm acabaram nos últimos dois meses?**
+1. Abra **Relatórios > Ferramentas e insumos**.
+2. Em **De**, ponha a data de dois meses atrás. Em **Até**, deixe a de hoje.
+3. Em **Categoria**, escolha Fresa. Em **Item**, escolha a fresa. Clique em **Gerar**.
+
+## Histórico
+Mostra o que foi feito no app, por quem e quando, separado por dia. O dia mais recente já vem aberto. Clique num dia para abrir ou fechar, e numa ação para ver os detalhes.
+
+No alto, escolha o que quer ver: **Tudo**, **Registros**, **Cadastros**, **Pedidos** ou **Acessos**. As entradas e saídas das pessoas no app só aparecem em **Acessos**. Para mudar o período ou escolher uma pessoa, clique no texto azul à direita.
 
 ## Cadastros
-Itens (com foto), Máquinas e uso comum e Categorias: **+ Cadastrar novo**, **Editar** e **Desativar** (nada é apagado). Item com estoque total ou pedido em aberto, local com ferramenta e categoria com itens ativos não são desativados.
-**Configurações**: estoque mínimo padrão (vem preenchido no item novo), margem de alerta "perto do mínimo" (cada item pode ter a sua) e Compras (ligadas ou desligadas).
+Em **Itens**, **Máquinas e uso comum** e **Categorias**, você pode cadastrar, editar e desativar. O que foi desativado deixa de aparecer nas escolhas, mas continua nos relatórios antigos.
 
-**Usuários:** só o **administrador** altera; os outros veem a lista. Há um administrador por vez.
-- **+ Conceder acesso**: nome e e-mail. A pessoa recebe um e-mail com o link do app.
-- **Retirar acesso**: a pessoa sai do app na hora. **Devolver acesso** desfaz.
-- **Tornar administrador**: passa a função para outra pessoa, e você deixa de ter.
-- Os e-mails aparecem com asteriscos ("an****@exemplo.com"). Para trocar um, digite o novo inteiro; campo vazio mantém o atual.
+O app não deixa desativar um item com saldo ou com pedido em aberto, uma máquina com ferramentas nem uma categoria com itens ativos.
 
-**Duas pessoas no mesmo cadastro:** cada uma grava só os campos que mudou. Se as duas mudarem o mesmo campo, a segunda recebe um aviso com o valor atual e nada dela é gravado: abra o cadastro de novo e refaça, se ainda for o caso.
+Em **Configurações** ficam o estoque mínimo sugerido para itens novos, a margem do aviso "perto do mínimo" e o botão que liga os pedidos.
 
-**Base de exemplo** (só na planilha de teste): no fim da lista de Itens, troca todos os dados por uma base fictícia de 2025 até ontem, boa para mostrar o app e comparar anos. Apaga o que foi registrado, com um backup antes.
+**Se duas pessoas editarem o mesmo cadastro**, o app guarda as mudanças das duas. Se elas mudarem o mesmo campo, a segunda recebe um aviso com o valor atual e nada do que ela mudou é gravado. Basta abrir o cadastro de novo e refazer a mudança, se ainda for preciso.
 
-## Como restaurar um backup
-O app faz uma cópia da planilha todo dia de madrugada na pasta do Drive **Estoque Usinagem - backups** (ficam as 30 últimas). Só o dono da planilha restaura:
-1. Abra a planilha do app e vá em **Extensões > Apps Script**.
-2. Escolha a função `restaurarUltimoBackup` e toque em **Executar**.
-3. Ele primeiro guarda uma cópia do estado atual e depois copia os dados do backup mais recente.
+**Base de exemplo.** Numa planilha com dados fictícios, o botão **Refazer base de exemplo**, no fim da lista de itens, apaga itens, máquinas, pedidos e registros e cria outros, fictícios.
 
-## Fotografia de cada mês
-Todo dia 1º, de madrugada, o app guarda o retrato do mês que terminou:
-- na aba **fechamentos** da planilha, uma linha por item: quanto havia em estoque e em uso no fim do mês, o valor, as baixas do mês por motivo (quantidade e R$) e o R$ dos ajustes;
-- na pasta do Drive **Estoque Usinagem - fechamentos**, uma cópia da planilha inteira chamada "Fechamento aaaa-mm". Essas cópias nunca são apagadas pelo app.
+## Usuários
+Só o administrador pode mudar esta lista, e há um administrador por vez. As outras pessoas apenas consultam.
 
-Não edite a aba **fechamentos**: ela é o histórico. Para comparar meses, filtre a coluna `mes` ou monte uma tabela dinâmica numa cópia.
+- **+ Conceder acesso:** informe o nome e o e-mail. A pessoa recebe uma mensagem com o link do app.
+- **Retirar acesso:** a pessoa é desconectada na hora. **Devolver acesso** desfaz.
+- **Tornar administrador:** passa a função para outra pessoa, e você deixa de ser administrador.
 
-## A aba saldos
-Para abrir e salvar rápido mesmo com anos de histórico, o app guarda o saldo pronto de cada item na aba **saldos**. Não precisa mexer nela: o app a atualiza a cada registro e a refaz sozinho a partir de **movimentos** quando algo não bate (por exemplo, depois de colar linhas à mão em movimentos). O backup diário também confere. Para refazer na hora, o dono executa `recalcularSaldos` no editor.
+Os e-mails aparecem com asteriscos, para proteger o endereço de cada um. Para corrigir um e-mail, digite o endereço inteiro. Se deixar o campo vazio, o atual é mantido.
 
+## Para o dono da planilha
+Estas tarefas são feitas fora do app, na conta Google de quem o montou.
+
+**Recuperar os dados de um backup**
+1. Abra a planilha e vá em **Extensões > Apps Script**.
+2. Escolha a função `restaurarUltimoBackup` e clique em **Executar**.
+
+O app guarda uma cópia do estado atual e traz de volta os dados do backup mais recente. Ele mantém os 30 últimos na pasta **Estoque Usinagem - backups**, no Google Drive.
+
+**Execute uma vez só.** A cópia do estado atual passa a ser o backup mais recente, então executar de novo desfaz a restauração.
+
+**Voltar a um backup mais antigo**
+1. No Drive, abra o backup que você quer e copie o ID dele: é o trecho do endereço entre `/d/` e `/edit`.
+2. No editor do Apps Script, cole a função abaixo no fim de `Backup.js`, com o seu ID, salve e execute:
+   ```js
+   function restaurarEscolhido() { restaurarDoArquivo_('COLE_O_ID_AQUI'); }
+   ```
+3. Apague a função e salve.
+
+**Se a própria planilha foi apagada**, recupere-a na lixeira do Google Drive, onde ela fica por 30 dias. O código do app volta junto.
+
+**Consultar um mês fechado.** Todo dia 1º, o app grava na aba `fechamentos` da planilha como cada item terminou o mês anterior. Ele também guarda uma cópia da planilha inteira na pasta **Estoque Usinagem - fechamentos**. Não edite essa aba: use uma cópia para montar as suas análises.
+
+As duas tarefas só acontecem se foram ligadas durante a [montagem](como-reproduzir.md#6-ligar-as-tarefas-automáticas).

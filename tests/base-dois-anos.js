@@ -1,4 +1,4 @@
-// Base de 2 anos de dados fictícios, para os testes de leitura rápida (t22, D26).
+// Base de 2 anos de dados fictícios, para os testes de leitura rápida (t22).
 // Gera N itens e ~R registros por dia durante D dias até "hoje" = 16/12/2026, com contas próprias
 // (sem usar src/Calculos.js) num "gabarito" g: saldo de cada item, baixas por mês e por máquina,
 // estoque de fim de cada mês e ajustes do mês. O teste compara o app com esse gabarito.

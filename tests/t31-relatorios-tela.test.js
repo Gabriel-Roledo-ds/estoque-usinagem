@@ -1,4 +1,4 @@
-// Relatórios no desenho novo (D47): o servidor de verdade responde e a tela desenha, sem navegador.
+// Telas dos relatórios: o servidor de verdade responde e a tela desenha, sem navegador.
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');

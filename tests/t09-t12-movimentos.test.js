@@ -1,4 +1,4 @@
-// Registros (seção 3 e 5): entrada, em uso, transferência, baixa, ajuste e estorno.
+// Registros : entrada, em uso, transferência, baixa, ajuste e estorno.
 var test = require('node:test');
 var assert = require('node:assert');
 var cenario = require('./ajuda').cenario;
@@ -75,7 +75,7 @@ test('baixa de uma máquina: a máquina de uso é a própria origem; pede turno 
   assert.strictEqual(b.saldo.total, 8);
   assert.strictEqual(b.movimento.motivo, 'desgaste');
   assert.strictEqual(b.movimento.maquina_uso_id, s.M1);
-  assert.strictEqual(b.movimento.operador_id, undefined); // não existe mais (D16)
+  assert.strictEqual(b.movimento.operador_id, undefined); // a baixa não guarda quem quebrou
 });
 
 test('baixa do uso comum pede a máquina onde estava sendo usada (ou "Não identificada")', function () {

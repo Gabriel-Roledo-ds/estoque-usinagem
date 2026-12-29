@@ -1,17 +1,17 @@
 /**
  * Dados.js
- * Ler e gravar nas abas da planilha. Cada aba é uma tabela (seção 2 da especificação).
+ * Ler e gravar nas abas da planilha. Cada aba é uma tabela (exemplos em docs/tabelas).
  * Só este arquivo conversa diretamente com o SpreadsheetApp.
  */
 
-// Colunas de cada aba, na ordem da especificação (seção 2).
+// Colunas de cada aba, na ordem em que ficam na planilha.
 var ESQUEMA = {
-  categorias: ['id', 'nome', 'ativo', 'consumivel'], // consumivel (D35): no fim, para não desalinhar planilhas antigas
+  categorias: ['id', 'nome', 'ativo', 'consumivel'], // coluna nova entra no fim, para não desalinhar planilhas antigas
   itens: ['id', 'codigo', 'categoria_id', 'descricao', 'fornecedor', 'foto_id', 'estoque_minimo', 'margem_alerta',
     'valor_unitario', 'ativo'],
   maquinas: ['id', 'titulo', 'setor', 'ativo'],
-  usuarios: ['id', 'nome', 'email', 'ativo', 'admin'], // admin (D48): no fim, pelo mesmo motivo
-  // comprador_id: sem uso desde a D32; fica vazia para não desalinhar as planilhas que já existem.
+  usuarios: ['id', 'nome', 'email', 'ativo', 'admin'], // admin = "sim" em um usuário por vez
+  // comprador_id não é usada. Continua aqui, vazia, porque tirar uma coluna do meio desalinharia as planilhas que já existem.
   pedidos: ['id', 'numero_sc', 'data_pedido', 'comprador_id', 'usuario_id', 'observacao'],
   pedido_itens: ['id', 'pedido_id', 'item_id', 'fornecedor', 'qtd_pedida', 'qtd_aprovada', 'data_aprovacao', 'status', 'observacao'],
   entregas: ['id', 'pedido_item_id', 'data_entrega', 'quantidade', 'usuario_id', 'ativo'],
@@ -19,17 +19,17 @@ var ESQUEMA = {
     'procedencia', 'turno', 'motivo', 'valor_unitario', 'usuario_id', 'estorno_de_id', 'observacao',
     'id_requisicao', 'origem'],
   config: ['chave', 'valor'],
-  // Fotografia mensal (D24): uma linha por item ativo por mês fechado. Sem id: é só gravada, nunca alterada.
+  // Fotografia mensal: uma linha por item ativo por mês fechado. Sem id: é só gravada, nunca alterada.
   fechamentos: ['mes', 'item_id', 'codigo', 'descricao', 'em_estoque', 'em_uso', 'estoque_total', 'valor_unitario', 'valor_total',
     'desgaste_qtd', 'desgaste_valor', 'quebra_qtd', 'quebra_valor', 'extravio_qtd', 'extravio_valor', 'ajustes_valor', 'gerado_em',
-    'consumo_qtd', 'consumo_valor'], // D35: no fim, para não desalinhar
-  // Leitura rápida (D26): cópia pronta do saldo de cada item, refeita a partir de "movimentos" (Saldos.js).
+    'consumo_qtd', 'consumo_valor'], // no fim, para não desalinhar
+  // Leitura rápida: cópia pronta do saldo de cada item, refeita a partir de "movimentos" (Saldos.js).
   saldos: ['item_id', 'em_estoque', 'locais', 'baixas', 'primeiro_movimento', 'envios', 'atualizado_em'],
-  // Histórico dos cadastros (D40): quem fez o quê, com o antes e o depois. Só cresce (Historico.js).
+  // Histórico dos cadastros: quem fez o quê, com o antes e o depois. Só cresce (Historico.js).
   historico_cadastros: ['id', 'data_hora', 'usuario_id', 'tabela', 'registro_id', 'nome', 'acao', 'mudancas']
 };
 
-// Valores iniciais do config (seção 2). prazo e intervalo ainda estão "em aberto" no 06.
+// Valores iniciais da aba config. Prazo e intervalo são só um ponto de partida: ajuste para a sua empresa.
 var CONFIG_PADRAO = [
   ['prazo_entrega_dias', 30],
   ['intervalo_pedidos_dias', 15],
@@ -37,11 +37,11 @@ var CONFIG_PADRAO = [
   ['estoque_minimo_padrao', 10],
   ['margem_alerta', 2],
   ['incluir_simulado', 'não'],
-  ['usar_compras', 'não'] // D18: lista de compras, pedidos e sugestão desligados
+  ['usar_compras', 'não'] // lista de compras, pedidos e sugestão de compra começam desligados
 ];
 
 var CATEGORIAS_INICIAIS = ['Pastilha / Inserto', 'Broca / Ponta', 'Macho / Rosca', 'Fresa', 'Suporte / Cone', 'Fluido / Óleo', 'Outros'];
-var CATEGORIA_CONSUMIVEL_INICIAL = 'Fluido / Óleo'; // já nasce como consumível (D35)
+var CATEGORIA_CONSUMIVEL_INICIAL = 'Fluido / Óleo'; // já nasce como consumível
 var SETOR_USO_COMUM = 'Uso comum';
 var SETORES = ['Centro CNC', 'Torno CNC', 'Torno', 'Fresas', 'Radiais', SETOR_USO_COMUM];
 var SIM = 'sim';
@@ -50,7 +50,7 @@ var NAO = 'não';
 // Guarda as tabelas já lidas durante uma mesma execução (evita ler a aba várias vezes).
 var CACHE_TABELAS_ = {};
 
-/** Esquece o que já foi lido nesta execução (as tabelas e os movimentos recentes, D26). */
+/** Esquece o que já foi lido nesta execução (as tabelas e os movimentos recentes). */
 function limparCache_() {
   CACHE_TABELAS_ = {};
   CACHE_RECENTES_ = null;
@@ -89,7 +89,7 @@ function aba_(nome) {
 /**
  * Prepara um valor para gravar.
  * Texto recebe um apóstrofo na frente: assim o Sheets guarda como texto,
- * nunca como fórmula (regra 10) e mantém zero à esquerda no código.
+ * nunca como fórmula, e mantém o zero à esquerda do código.
  * O apóstrofo não aparece na leitura.
  */
 function valorParaPlanilha_(valor) {
@@ -110,7 +110,7 @@ function lerTabela_(nome) {
   var ultima = aba.getLastRow();
   var lista = [];
   if (ultima >= 2) {
-    // Uma leitura só (cabeçalho + dados): cada chamada ao Sheets custa tempo (seção 12).
+    // Uma leitura só (cabeçalho + dados): cada chamada ao Sheets custa tempo.
     var valores = aba.getRange(1, 1, ultima, colunas.length).getValues();
     var cabecalho = nomesDasColunas_(nome, valores[0]);
     for (var i = 1; i < valores.length; i++) {
@@ -127,7 +127,7 @@ function lerTabela_(nome) {
   return lista;
 }
 
-/** Coluna acrescentada depois (D35) numa planilha antiga: o título está vazio, e vale o nome do ESQUEMA. */
+/** Numa planilha antiga, uma coluna criada depois está sem título: vale o nome que está no ESQUEMA. */
 function nomesDasColunas_(nome, cabecalho) {
   return cabecalho.map(function (titulo, i) { return titulo === '' || titulo === null ? ESQUEMA[nome][i] : titulo; });
 }
@@ -152,7 +152,7 @@ function buscarPorId_(nome, id) {
 
 /**
  * Próximo id da tabela: maior id existente + 1. Chamar sempre dentro do bloqueio.
- * Em "movimentos", que só cresce no fim, basta o id da última linha (D26: não lê a aba inteira).
+ * Em "movimentos", que só cresce no fim, basta o id da última linha (não precisa ler a aba inteira).
  */
 function proximoId_(nome) {
   if (nome === 'movimentos' && !CACHE_TABELAS_.movimentos) return ultimoIdDeMovimento_() + 1;
@@ -175,7 +175,7 @@ function inserirLinha_(nome, dados) {
   var numeroLinha = Math.max(aba.getLastRow(), 1) + 1;
   aba.getRange(numeroLinha, 1, 1, colunas.length).setValues([linha]);
   registro._linha = numeroLinha;
-  // Guarda no que já foi lido, em vez de ler a aba de novo (seção 12).
+  // Guarda no que já foi lido, em vez de ler a aba de novo.
   // Datas continuam como Date e textos sem o apóstrofo, como a leitura devolveria.
   if (CACHE_TABELAS_[nome]) CACHE_TABELAS_[nome].push(Object.assign({}, registro));
   if (nome === 'movimentos') {
@@ -218,7 +218,7 @@ function lerConfig_() {
 }
 
 /**
- * Executa uma gravação dentro do bloqueio (regra 13).
+ * Executa uma gravação dentro do bloqueio.
  * Tudo o que valida e grava deve ficar dentro de "funcao", para dois aparelhos não gravarem ao mesmo tempo.
  */
 function comBloqueio_(funcao) {
@@ -266,12 +266,12 @@ function dataParaTexto_(data, comHora) {
   return Utilities.formatDate(data, 'America/Sao_Paulo', comHora ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
 }
 
-/* ---------- Leitura rápida de "movimentos" (D26) ---------- */
+/* ---------- Leitura rápida de "movimentos" ---------- */
 
 var LINHAS_POR_BLOCO = 1000;
 // Movimentos recentes já lidos nesta execução: {desde (ms), lista}. Zerado junto com CACHE_TABELAS_.
 var CACHE_RECENTES_ = null;
-// O último movimento da aba e o cabeçalho de cada aba lida do fim: lidos uma vez por chamada (D44).
+// O último movimento da aba e o cabeçalho de cada aba lida do fim: lidos uma vez por chamada.
 var CACHE_ULTIMO_ = null;
 var CACHE_CABECALHOS_ = {};
 
@@ -285,7 +285,7 @@ function cabecalhoDaAba_(nome) {
 
 /**
  * Lê linhas do fim da aba para cima, em blocos, enquanto continuar(bloco) devolver true.
- * Cada bloco tem o dobro do anterior: um período longo precisa de poucas idas à planilha (D44).
+ * Cada bloco tem o dobro do anterior: um período longo precisa de poucas idas à planilha.
  * Devolve os registros na ordem da aba (como lerTabela_), com a coluna interna _linha.
  */
 function lerDoFim_(nome, continuar) {
@@ -309,7 +309,7 @@ function lerDoFim_(nome, continuar) {
       obj._linha = inicio + i;
       bloco.push(obj);
     });
-    // A última linha da aba está no primeiro bloco: guarda, para ninguém precisar ler de novo (D44).
+    // A última linha da aba está no primeiro bloco: guarda, para ninguém precisar ler de novo.
     if (nome === 'movimentos' && fim === ultima) CACHE_ULTIMO_ = bloco[bloco.length - 1] || null;
     lista = bloco.concat(lista);
     if (!continuar(bloco, lista)) break;
@@ -363,7 +363,7 @@ function ultimoIdDeMovimento_() {
 
 /* ---------- Leituras usadas por várias telas ---------- */
 
-/** Saldos de todos os itens: vêm prontos da aba saldos (D26, Saldos.js). */
+/** Saldos de todos os itens: vêm prontos da aba saldos (Saldos.js). */
 function saldosAtuais_() {
   return lerSaldos_();
 }
@@ -414,7 +414,7 @@ function gravarConfig_(chave, valor) {
   var linha = lerTabela_('config').filter(function (l) { return String(l.chave) === chave; })[0];
   if (linha) {
     aba_('config').getRange(linha._linha, 2, 1, 1).setValues([[valorParaPlanilha_(valor)]]);
-    linha.valor = valor; // muda também no que já foi lido, em vez de ler a aba de novo (D44)
+    linha.valor = valor; // muda também no que já foi lido, em vez de ler a aba de novo
   } else {
     inserirLinha_('config', { chave: chave, valor: valor });
   }

@@ -1,4 +1,4 @@
-// D40 e D49: histórico de cadastros, pedidos e acessos (quem fez, quando, antes e depois) e a tela, que junta com os registros.
+// Histórico de cadastros, pedidos e acessos (quem fez, quando, antes e depois) e a tela, que junta com os registros.
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');
@@ -99,7 +99,7 @@ test('a lista para em 500 e diz quantas são', function () {
   assert.strictEqual(r.total, 605); // 600, mais 4 do cenário e a entrada
 });
 
-test('planilha de antes da D40: a lista abre vazia e a primeira gravação cria a aba', function () {
+test('planilha antiga, sem a aba do histórico: a lista abre vazia e a primeira gravação cria a aba', function () {
   var s = carregar.appComSessao();
   var ss = s.app.planilha_();
   ss.deleteSheet(ss.getSheetByName('historico_cadastros'));
@@ -118,7 +118,7 @@ test('refazer a base de exemplo limpa o histórico dos cadastros e diz quem refe
   assert.strictEqual(l[0].nome + ': ' + l[0].mudancas, 'Base de exemplo: Dados da planilha: trocados pela base de exemplo');
 });
 
-test('restaurar um backup de antes da D40 (sem a aba) mantém o histórico atual', function () {
+test('restaurar um backup sem a aba do histórico mantém o histórico atual', function () {
   var s = carregar.appComSessao();
   var ss = s.app.planilha_();
   ss.deleteSheet(ss.getSheetByName('historico_cadastros'));
@@ -129,7 +129,7 @@ test('restaurar um backup de antes da D40 (sem a aba) mantém o histórico atual
   assert.ok(!s.app.lerTabela_('categorias').some(function (c) { return c.nome === 'Graxas'; }), 'os cadastros voltaram');
 });
 
-/* ---------- D49: pedidos, acessos e a tela por dia ---------- */
+/* ---------- Pedidos, acessos e a tela por dia ---------- */
 
 test('cada ação num pedido é anotada, com quem fez', function () {
   var s = cenario(), a = s.app, t = s.token;

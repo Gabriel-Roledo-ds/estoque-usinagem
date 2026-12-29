@@ -52,7 +52,7 @@ test('nenhuma tela chama uma função que não existe', function () {
   assert.deepStrictEqual(desconhecidas, []);
 });
 
-test('D30: a Sugestão de compra sai do menu e abre pelo "Por quê?" da Lista de compras', function () {
+test('a Sugestão de compra sai do menu e abre pelo "Por quê?" da Lista de compras', function () {
   var pasta = path.join(__dirname, '..', 'src');
   var ler = function (nome) { return fs.readFileSync(path.join(pasta, nome), 'utf8'); };
   var app = ler('App.html');
@@ -74,7 +74,7 @@ test('a Transferência só lista os itens que estão em uso', function () {
   assert.match(ler('SeletorItem.html'), /ativos\('itens'\)\.filter\(opcoes\.filtro/); // o seletor usa o filtro
 });
 
-test('Voltar leva para a tela de onde a pessoa veio, na ordem, e acaba no Início (D39)', function () {
+test('Voltar leva para a tela de onde a pessoa veio, na ordem, e acaba no Início', function () {
   var t = appDaTela();
   t.mostrarTela('inicio');
   t.mostrarTela('relatorios', { aba: 'maquinas' });
@@ -86,7 +86,7 @@ test('Voltar leva para a tela de onde a pessoa veio, na ordem, e acaba no Iníci
   assert.strictEqual(caminho.join(' '), 'estoque:7 relatorios:maquinas inicio: inicio: inicio:');
 });
 
-test('Voltar: o Início e a entrada recomeçam a fila, que tem no máximo 30 telas (D39)', function () {
+test('Voltar: o Início e a entrada apagam a lista de telas visitadas, que guarda no máximo 30', function () {
   var t = appDaTela();
   t.mostrarTela('estoque', {});
   t.mostrarTela('cadastros', {});
@@ -98,7 +98,7 @@ test('Voltar: o Início e a entrada recomeçam a fila, que tem no máximo 30 tel
   assert.strictEqual(t.App.visitadas.length + t.onde(), '0');
 });
 
-test('Voltar fecha o que está aberto dentro da tela, do último para o primeiro, e só depois sai dela (D42)', function () {
+test('Voltar fecha o que está aberto dentro da tela, do último para o primeiro, e só depois sai dela', function () {
   var t = appDaTela();
   t.esconderAviso = function () {};
   t.mostrarTela('historico', {});
@@ -133,7 +133,7 @@ function menuDesenhado(comprasLigadas) {
   return areas['menu-itens'].filhos.map(grupo);
 }
 
-test('D46: o menu do topo tem todas as telas de antes, e Pedidos só com as compras ligadas', function () {
+test('o menu do topo tem todas as telas, e Pedidos só com as compras ligadas', function () {
   var semCompras = [
     'Início',
     'Registros: Entrada, Em uso, Baixa, Transferência, Ajuste',
@@ -149,7 +149,7 @@ test('D46: o menu do topo tem todas as telas de antes, e Pedidos só com as comp
   assert.deepStrictEqual(comCompras.filter(function (g) { return !/^Pedidos/.test(g); }), semCompras);
 });
 
-test('D50: Sair só sai no segundo clique', function () {
+test('Sair só sai no segundo clique', function () {
   var t = appDaTela();
   var saiu = 0, clicar;
   t.setTimeout = function () {};
@@ -162,7 +162,7 @@ test('D50: Sair só sai no segundo clique', function () {
   assert.strictEqual(saiu, 1);
 });
 
-test('D46: só uma lista do menu fica aberta por vez, e o mesmo botão fecha', function () {
+test('só uma lista do menu fica aberta por vez, e o mesmo botão fecha', function () {
   var t = appDaTela();
   var botao = function () {
     return { aberto: 'false', getAttribute: function () { return this.aberto; }, setAttribute: function (_, v) { this.aberto = v; } };

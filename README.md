@@ -1,72 +1,65 @@
 # Estoque Usinagem
 
-Controle de estoque de ferramentas e insumos para um setor de usinagem. Roda no Google Apps Script e guarda os dados numa planilha do Google: sem servidor, sem instalação e sem custo.
+Aplicativo web para controlar o estoque de ferramentas e insumos de um setor de usinagem: pastilhas, brocas, fresas, machos, óleos. Ele roda dentro de uma conta do Google e guarda os dados numa planilha, então não precisa de servidor, de instalação nem de mensalidade.
 
-**O problema que resolve.** Numa planilha solta, só com totais, não dá para saber em que máquina está uma ferramenta, por que ela acabou nem quanto pedir. O app registra cada entrada, uso e baixa, com data, máquina e motivo, e transforma isso em relatórios que justificam a compra.
+![Tela inicial, com o valor do estoque total, as baixas do mês e do ano e os itens abaixo do mínimo](docs/imagens/inicio.png)
 
-## O que o app faz
-| Tela | Para quê |
+*Todas as imagens usam dados fictícios.*
+
+## O problema
+É comum controlar essas ferramentas numa planilha que só guarda totais: quanto havia, quanto sobrou. Com ela, três perguntas ficam sem resposta:
+
+- Em que máquina está a ferramenta que não está no almoxarifado?
+- Por que ela acabou: desgaste, quebra ou sumiço?
+- Quanto comprar, e como justificar esse número?
+
+O app registra cada movimento com data, máquina, motivo e valor. Com isso, ele mostra onde cada ferramenta está, avisa o que vai faltar e gera relatórios que explicam o consumo.
+
+## O que ele faz
+
+**Mostra quanto há de cada item, onde está e quantos dias ainda deve durar.**
+
+![Tela de estoque, com a quantidade no almoxarifado e em uso, o mínimo e a duração prevista de cada item](docs/imagens/estoque.png)
+
+**Explica o consumo.** Os relatórios separam as baixas por motivo, máquina, item e mês. Ao clicar num número ou num gráfico, você vê os registros que foram somados ali. Todo relatório pode ser salvo em PDF.
+
+![Relatório de ferramentas, com o valor das baixas por motivo e a evolução de cada mês](docs/imagens/relatorio.png)
+
+**Funciona também no celular**, pelo mesmo link.
+
+<img src="docs/imagens/celular.png" alt="Tela inicial no celular" width="280">
+
+E ainda:
+
+- **Registros do dia a dia:** entrada, envio para uma máquina, transferência, baixa e ajuste de contagem. Um registro errado é anulado, e nunca apagado.
+- **Pedidos de compra:** lista de compras com a quantidade sugerida e a explicação da conta, aprovação e entregas em partes.
+- **Histórico:** quem fez o quê, dia a dia.
+- **Acesso controlado:** a pessoa entra com um código enviado ao e-mail dela. Só entra quem o administrador autorizou.
+- **Segurança dos dados:** cópia automática da planilha todos os dias, ligada durante a montagem.
+
+## Monte o seu
+O guia [Como reproduzir](docs/como-reproduzir.md) vai do zero até o primeiro registro. Você só precisa de uma conta Google e de um navegador. Um botão no app cria dois anos de dados fictícios, para você experimentar antes de usar de verdade.
+
+## Entenda o projeto
+| Para... | Leia |
 | :-- | :-- |
-| **Início** | Valor em estoque, baixas do mês e do ano, itens abaixo do mínimo e o que acaba primeiro |
-| **Registros** | Entrada, Em uso (máquina ou uso comum), Baixa, Transferência e Ajuste. Erro se corrige com estorno |
-| **Estoque** | Quanto há de cada item, onde está e quantos dias dura |
-| **Pedidos** (opcional) | Lista de compras com a quantidade sugerida e o porquê, aprovação e entregas |
-| **Relatórios** | Ferramentas, Máquinas e Comparar anos, com PDF. Todo número abre os registros que o formam |
-| **Histórico** | Quem fez o quê, dia a dia |
-| **Cadastros** | Itens com foto, máquinas, categorias, usuários e configurações |
+| montar a sua cópia | [Como reproduzir](docs/como-reproduzir.md) |
+| usar o app no dia a dia | [Manual](docs/manual.md) |
+| entender as partes e o caminho dos dados | [Como funciona](docs/como-funciona.md) |
+| consultar uma regra ou uma conta | [Regras](docs/regras.md) |
+| ver cada aba da planilha com exemplos | [Tabelas](docs/tabelas/README.md) |
+| saber por que o app é assim | [Decisões](docs/decisoes.md) |
 
-A entrada é por um código enviado ao e-mail, só para quem o administrador autorizou. Funciona no computador e no celular.
+O código do app está em [`src/`](src), os testes em [`tests/`](tests) e uma base de dados fictícia, em CSV, em [`datasinth/`](datasinth).
 
-## Como montar o seu
-Siga [`docs/como-reproduzir.md`](docs/como-reproduzir.md): do zero ao primeiro registro, com ou sem terminal. Um botão gera dois anos de dados fictícios para experimentar.
+## Próximas atualizações
+Duas mudanças estão previstas e **ainda não foram feitas**:
 
-## Como funciona
-```
-Navegador (telas, src/*.html)
-   | google.script.run
-Apps Script (regras e contas, src/*.js)
-   | lê e grava
-Planilha do Google (uma aba por tabela)  ->  backup diário no Drive
-```
+- **A base de dados fictícia vai sair do código do app.** Hoje o app traz um gerador de dados de exemplo, e isso pode confundir quem só quer usar o controle de estoque.
+- **Pedidos vai ficar sempre ligado.** Hoje essa parte começa desligada e precisa ser ligada em **Cadastros > Configurações**.
 
-Exemplo, ao salvar uma baixa: `TelaRegistrar.html` chama `registrarMovimento` em `Movimentos.js`, que confere a sessão (`Auth.js`), valida o saldo (`Calculos.js`), grava na aba `movimentos` (`Dados.js`), atualiza a aba `saldos` (`Saldos.js`) e devolve o saldo novo para a tela.
-
-## Mapa do código (`src/`)
-| Arquivo | O que faz |
-| :-- | :-- |
-| `Main.js` | Abre o app (`doGet`) |
-| `Auth.js` | Código por e-mail, sessão e administrador |
-| `Dados.js` | Lê e grava nas abas; esquema das tabelas e configurações padrão |
-| `Saldos.js` | Aba `saldos`, com o saldo pronto de cada item |
-| `Setup.js` | `montarPlanilha`, executada uma vez |
-| `Calculos.js` | Só contas, sem acesso à planilha |
-| `Cadastros.js`, `Movimentos.js`, `Pedidos.js`, `Relatorios.js`, `Historico.js` | Regras de cada área |
-| `Fotos.js` | Foto dos itens no Drive |
-| `Backup.js`, `Fechamento.js` | Cópia diária e retrato de cada mês |
-| `Simulacao.js` | Base de exemplo |
-| `Index.html`, `Estilo.html`, `App.html` | Página, cores e partes comuns das telas |
-| `Graficos.html`, `SeletorItem.html` | Gráficos em SVG e escolha de item |
-| `Tela*.html` | Uma tela por arquivo |
-
-Função terminada em `_` é interna. As outras podem ser chamadas pela tela e conferem a sessão.
-
-## Testes
-Precisa só do Node.js 20 ou mais novo, sem instalar pacotes:
-
-```
-npm test
-```
-
-O mesmo comando roda no GitHub a cada pull request. O que depende do Google está em [`docs/testes-no-google.md`](docs/testes-no-google.md).
-
-## Onde está cada coisa
-| Lugar | Conteúdo |
-| :-- | :-- |
-| [`docs/`](docs) | Guia, manual, especificação e decisões. O [`docs/README.md`](docs/README.md) diz qual ler |
-| [`src/`](src) | O código que vai para o Google |
-| [`tests/`](tests) | Testes que rodam fora do Google |
-| [`datasinth/`](datasinth) | Base de dados fictícia em CSV e o gerador |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Como propor uma mudança e o que nunca entra no Git |
+## Encontrou um erro?
+Conte em [Issues](https://github.com/Gabriel-Roledo-ds/estoque-usinagem/issues): o que você fez, o que esperava e o que aconteceu. Não inclua e-mails, links do seu app nem dados da sua empresa.
 
 ## Licença
-[MIT](LICENSE): use, copie e adapte à vontade, mantendo o aviso de autoria. Sem garantia.
+[MIT](LICENSE). Você pode usar, copiar e adaptar o projeto, inclusive numa empresa, desde que mantenha o aviso de autoria. Ele é oferecido sem garantia.

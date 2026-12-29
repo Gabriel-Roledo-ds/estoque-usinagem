@@ -1,10 +1,10 @@
 <script>
 /**
  * TelaRegistrar.html
- * Um formulário por tipo de registro (seção 7): Entrada, Em uso, Baixa, Transferência e Ajuste.
+ * Um formulário por tipo de registro: Entrada, Em uso, Baixa, Transferência e Ajuste.
  * Ordem fixa: Item -> Quantidade -> Onde -> Quem -> Salvar.
- * No computador (D22): item à esquerda e formulário à direita; Enter passa para o próximo campo e, no último, grava.
- * O saldo do item aparece na hora, com os dados já carregados (sem ida ao servidor, seção 12).
+ * No computador: item à esquerda e formulário à direita; Enter passa para o próximo campo e, no último, grava.
+ * O saldo do item aparece na hora, com os dados já carregados (sem ida ao servidor).
  * Depois de salvar: confirmação, novo saldo, "Registrar outro" e "Foi engano? Estornar".
  */
 var DESCRICAO_TIPO = {
@@ -46,7 +46,7 @@ function abrirRegistro(area, tipo) {
   var seletorItem = criarSeletorItem(opcoesDoSeletor);
 
   cartao.appendChild(el('p', { class: 'dica' }, DESCRICAO_TIPO[tipo]));
-  // Duas colunas no computador (D22); no celular, uma embaixo da outra, como antes.
+  // Duas colunas no computador; no celular, uma embaixo da outra.
   var semItem = el('p', { class: 'dica so-largo' }, 'Escolha o item na lista ao lado. Use as setas ↑ ↓ e Enter, ou clique.');
   cartao.appendChild(el('div', { class: 'registro-colunas' }, [
     el('div', {}, [el('div', { class: 'passo' }, 'Item'), seletorItem.elemento]),
@@ -65,12 +65,12 @@ function abrirRegistro(area, tipo) {
     var item = buscarNaLista('itens', estado.item.id) || estado.item;
     var saldo = caixaSaldo(item);
     campos.appendChild(saldo);
-    abrirPasso(saldo, seletorItem.limpar); // o Voltar leva à escolha do item (D42)
+    abrirPasso(saldo, seletorItem.limpar); // o Voltar leva à escolha do item
     ({ ENTRADA: camposEntrada, EM_USO: camposEmUso, TRANSFERENCIA: camposTransferencia, BAIXA: camposBaixa, AJUSTE: camposAjuste })[tipo](item);
     focarNoComputador(paradas()[0]);
   }
 
-  /* ----- teclado (D22) ----- */
+  /* ----- teclado ----- */
 
   /** Lugares onde o Enter para, na ordem da tela: campos de digitação, listas e grupos de botões (turno, motivo...). */
   function paradas() {
@@ -119,7 +119,7 @@ function abrirRegistro(area, tipo) {
     });
   }
 
-  /** Lista simples: com uma opção só, ela já vem marcada (seção 7). */
+  /** Lista simples: com uma opção só, ela já vem marcada. */
   function listaSimples(opcoes, valorInicial) {
     if (opcoes.length === 1) return seletor(opcoes, opcoes[0].valor);
     return seletor([{ valor: '', texto: 'Escolha...' }].concat(opcoes), valorInicial === undefined ? '' : valorInicial);
@@ -173,7 +173,7 @@ function abrirRegistro(area, tipo) {
 
   /**
    * Ferramenta: turno e motivo escolhidos por quem registra.
-   * Consumível (D35): já abre com Consumo, máquina e turno "não identificados"; quem souber, troca.
+   * Consumível: já abre com Consumo, máquina e turno "não identificados"; quem souber, troca.
    */
   function camposBaixa(item) {
     var consumivel = ehConsumivel(item);
@@ -195,7 +195,7 @@ function abrirRegistro(area, tipo) {
       var v = origem.value;
       var local = v && v !== 'ESTOQUE' ? buscarNaLista('maquinas', v) : null;
       if (!v || (local && !ehUsoComum(local))) return; // origem numa máquina: a máquina é ela mesma
-      // Toda baixa fica atrelada a uma máquina (D16); "Não identificada" quando não se sabe.
+      // Toda baixa fica atrelada a uma máquina; "Não identificada" quando não se sabe.
       maquinaUso = seletorCadastro('maquinas', consumivel ? 'Máquina onde foi usado' : 'Máquina onde estava sendo usada', consumivel ? 'NAO_IDENTIFICADO' : '', null,
         { filtro: function (m) { return !ehUsoComum(m); }, extras: [{ valor: 'NAO_IDENTIFICADO', texto: 'Não identificada' }], novoInicial: {} });
       areaMaquina.appendChild(maquinaUso.elemento);
@@ -276,7 +276,7 @@ function abrirRegistro(area, tipo) {
   }
 }
 
-/** O item é de uma categoria de consumíveis (óleo, fluido)? (D35) */
+/** O item é de uma categoria de consumíveis (óleo, fluido)? */
 function ehConsumivel(item) { return (buscarNaLista('categorias', item.categoria_id) || {}).consumivel === 'sim'; }
 
 /** Saldo do item escolhido: em estoque, em cada local e total (dos dados já carregados). */

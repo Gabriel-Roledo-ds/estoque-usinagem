@@ -1,4 +1,4 @@
-// D48: o e-mail completo não sai do servidor.
+// O e-mail completo não sai do servidor.
 var test = require('node:test');
 var assert = require('node:assert');
 var cenario = require('./ajuda').cenario;

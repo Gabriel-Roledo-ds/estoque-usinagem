@@ -1,7 +1,7 @@
 <script>
 /**
  * Graficos.html
- * Os gráficos do app, desenhados em SVG, sem biblioteca (D45).
+ * Os gráficos do app, desenhados em SVG, sem biblioteca.
  *
  * Caminho: a tela chama desenharGrafico -> montarGrafico faz as contas e devolve o desenho em texto (SVG)
  * -> o texto entra na página -> ligarMouse cuida do clique e do valor ao passar o mouse.
@@ -18,7 +18,7 @@ var LARGURA_DE_CELULAR = 500;
 var MARGENS = { topo: 22, direita: 24, baixo: 26 }; // a da esquerda depende dos números do eixo
 var LARGURA_DO_ROTULO = 46;            // espaço de um rótulo de mês ("jan/25") embaixo do gráfico
 var LARGURA_DE_LETRA = 6.6;            // largura média de um caractere, para saber se o texto cabe
-var MAXIMO_COM_TODOS_OS_NUMEROS = 12;  // até 12 meses, número em tudo; acima, só o que cabe (D27)
+var MAXIMO_COM_TODOS_OS_NUMEROS = 12;  // até 12 meses, número em tudo; acima, só o que cabe
 var DISTANCIA_DO_CLIQUE = 30;          // clique até 30 px acima ou abaixo de uma linha vale como clique nela
 var NOMES_MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -27,7 +27,7 @@ var NOMES_MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', '
  * linhas = [['Mês', 'Série 1', ...], ['2026-09', 3, ...], ...]; null = sem valor (a linha para ali).
  * cores = uma por série (na rosca, uma por fatia). empilhado: um pedaço por série na mesma coluna ou barra.
  * opcoes (todas opcionais):
- *   numeros: true mostra o valor em cada barra, coluna ou ponto; com mais de 12 linhas, só o que cabe (D27);
+ *   numeros: true mostra o valor em cada barra, coluna ou ponto; com mais de 12 linhas, só o que cabe;
  *   total: true mostra o total em cima da coluna ou no fim da barra;
  *   meses: [{mes: 'aaaa-mm', parcial}]: a primeira coluna vira o rótulo curto de cada mês, com "*" se incompleto;
  *   seriesComNumero: [1]: só essas colunas de "linhas" ganham número;
@@ -58,7 +58,7 @@ function desenharGrafico(elemento, tipo, linhas, cores, empilhado, opcoes) {
   });
 }
 
-/* ---------- Redesenhar: ao imprimir (D25) e ao mudar o tamanho da janela ---------- */
+/* ---------- Redesenhar: ao imprimir e ao mudar o tamanho da janela ---------- */
 
 var GRAFICOS_NA_TELA = [];
 function redesenharGraficos() {
@@ -162,7 +162,7 @@ function faixas(g) {
   }).join('');
 }
 
-/** Rótulos embaixo: só os que cabem inteiros. Um rótulo de mês leva o ano no primeiro de cada ano (D27). */
+/** Rótulos embaixo: só os que cabem inteiros. Um rótulo de mês leva o ano no primeiro de cada ano. */
 function rotulosDeBaixo(g) {
   var area = g.largura - g.esquerda - MARGENS.direita;
   var cabem = Math.max(2, Math.floor(area / LARGURA_DO_ROTULO));
@@ -230,7 +230,7 @@ function umaLinha(g, k) {
 
 function bolinha(p, cor) { return '<circle cx="' + p.x + '" cy="' + p.y + '" r="4.5" fill="' + cor + '" stroke="#fff" stroke-width="2"/>'; }
 
-/** Os números da linha k: todos, se couberem; se não, só o último, o maior e o menor (D27). */
+/** Os números da linha k: todos, se couberem; se não, só o último, o maior e o menor. */
 function numerosDaLinha(g, k) {
   var o = g.opcoes;
   if (!o.numeros || (o.seriesComNumero && o.seriesComNumero.indexOf(k + 1) < 0)) return '';
@@ -245,7 +245,7 @@ function numerosDaLinha(g, k) {
   }).join('');
 }
 
-/** Até 12 meses, e com largura para o texto mais comprido, todos os números aparecem (D27). */
+/** Até 12 meses, e com largura para o texto mais comprido, todos os números aparecem. */
 function cabemTodos(g, textos) {
   var maior = textos.reduce(function (m, t) { return Math.max(m, larguraDoTexto(t)); }, 0);
   return g.valores.length <= MAXIMO_COM_TODOS_OS_NUMEROS && g.passo >= maior + 6;
@@ -303,7 +303,7 @@ function retangulo(x, y, largura, altura, raioTopo, raioDireita) {
   return 'M' + a(x) + ' ' + a(b) + 'V' + a(y + t) + 'Q' + a(x) + ' ' + a(y) + ' ' + a(x + t) + ' ' + a(y) + 'H' + a(d - t) + 'Q' + a(d) + ' ' + a(y) + ' ' + a(d) + ' ' + a(y + t) + 'V' + a(b) + 'Z';
 }
 
-/** Número dentro do pedaço, só se couber inteiro e até 12 meses (D27). */
+/** Número dentro do pedaço, só se couber inteiro e até 12 meses. */
 function numeroNoPedaco(g, v, k, x, y, largura, altura) {
   var texto = formatarNoGrafico(g, v);
   var muitos = g.tipo === 'colunas' && g.valores.length > MAXIMO_COM_TODOS_OS_NUMEROS;
@@ -311,7 +311,7 @@ function numeroNoPedaco(g, v, k, x, y, largura, altura) {
   return textoSvg(x, y, texto, 'no-pedaco', 'middle', ' style="fill:' + corDoTextoSobre(g.cores[k]) + '"');
 }
 
-/** Letra escura sobre cor clara (amarelo, verde-água) e branca sobre as outras (D36). */
+/** Letra escura sobre cor clara (amarelo, verde-água) e branca sobre as outras. */
 function corDoTextoSobre(cor) {
   var partes = [1, 3, 5].map(function (p) { return parseInt(cor.slice(p, p + 2), 16); }); // vermelho, verde, azul
   var brilho = partes[0] * 0.3 + partes[1] * 0.6 + partes[2] * 0.1; // de 0 (preto) a 255 (branco)
@@ -322,7 +322,7 @@ function corDoTextoSobre(cor) {
 
 var ALTURA_DE_CADA_BARRA = 34;
 
-/** O nome inteiro à esquerda e o total no fim: com os números ali, não precisa de eixo (D22, D36). */
+/** O nome inteiro à esquerda e o total no fim: com os números ali, não precisa de eixo. */
 function corpoDasBarras(g) {
   var esquerda = g.largura < LARGURA_DE_CELULAR ? 110 : 150;
   g.altura = Math.max(60, g.valores.length * ALTURA_DE_CADA_BARRA + 8);

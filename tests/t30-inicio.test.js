@@ -1,4 +1,4 @@
-// Início no desenho novo (D47): faixa de números, números do ano que chegam depois, e telas sem baixas.
+// Tela Início: faixa de números, números do ano que chegam depois, e telas sem baixas.
 var test = require('node:test');
 var assert = require('node:assert');
 var ajuda = require('./ajuda');
@@ -86,7 +86,7 @@ test('rosca e tendência: só os motivos que existiram, e o clique abre o motivo
   t.pedidos[0].responder(anoCom({ desgaste: 6, quebra: 2 }));
   await esperar();
   var rosca = t.graficos.filter(function (g) { return g.tipo === 'rosca'; })[0];
-  assert.strictEqual(JSON.stringify(rosca.linhas.slice(1)), '[["Desgaste",6],["Quebra",2],["Extravio",0]]'); // sem Consumo (D36)
+  assert.strictEqual(JSON.stringify(rosca.linhas.slice(1)), '[["Desgaste",6],["Quebra",2],["Extravio",0]]'); // sem Consumo
   assert.strictEqual(rosca.opcoes.centro.join(' '), '8 unidades no ano');
   assert.match(texto(t.cartao('Situação')), /Desgaste 6 75% .*Quebra 2 25%/);
   rosca.opcoes.aoClicar(1);

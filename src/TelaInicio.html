@@ -1,7 +1,7 @@
 <script>
 /**
  * TelaInicio.html
- * "Visão geral" (seção 7, D47): busca rápida, faixa de números, baixas do mês com o mês passado ao fundo,
+ * "Visão geral": busca rápida, faixa de números, baixas do mês com o mês passado ao fundo,
  * situação das baixas do ano, itens que acabam primeiro e tendência dos últimos 12 meses.
  *
  * De onde vêm os números: quase tudo de App.dados, que já está carregado. Os do ano vêm de painelDoAno,
@@ -18,7 +18,7 @@ registrarTela('inicio', {
       mostrarAviso(erro.message, 'erro');
     });
   },
-  redesenhar: function (area) { desenharInicio(area); } // dados novos que chegaram por trás (D44)
+  redesenhar: function (area) { desenharInicio(area); } // dados novos que chegaram em segundo plano
 });
 
 /** refazer: true só em "Atualizar números" (o servidor refaz a conta do ano). */
@@ -34,7 +34,7 @@ function desenharInicio(area, refazer) {
   preencherNumerosDoAno(doAno, refazer);
 }
 
-/** A busca e "Atualizar números" ficam ao lado do título (D47). */
+/** A busca e "Atualizar números" ficam ao lado do título. */
 function colocarBuscaNoTopo(area, itens) {
   var busca = buscaRapida(itens);
   var topo = document.getElementById('topo-direita');
@@ -64,7 +64,7 @@ function quadrosDoInicio(itens, quadroAno) {
   ];
 }
 
-/** Itens de pedido ainda não concluídos (D43). Com as compras desligadas (D18), só avisa. */
+/** Itens de pedido ainda não concluídos. Com as compras desligadas, só avisa. */
 function quadroPedidos() {
   if (!comprasLigadas()) return quadro('Pedidos em aberto', 'Pedidos off', 'sistema de pedidos desligado', 'texto apagado');
   var p = App.dados.pedidos_abertos;
@@ -73,7 +73,7 @@ function quadroPedidos() {
 }
 
 /**
- * Baixas do mês com a comparação num selo (D29): "+93%" em vermelho (baixa a mais é ruim), "−11%" em verde.
+ * Baixas do mês com a comparação num selo: "+93%" em vermelho (baixa a mais é ruim), "−11%" em verde.
  * O valor do mês passado aparece ao passar o mouse.
  */
 function quadroBaixasDoMes(mes) {
@@ -88,13 +88,13 @@ function quadroBaixasDoMes(mes) {
   });
 }
 
-/** O relatório de Ferramentas de um dia até hoje, sem outros filtros: o total de lá é o número clicado (D47). */
+/** O relatório de Ferramentas de um dia até hoje, sem outros filtros: assim o total do relatório é igual ao número clicado. */
 function abrirRelatorioDesde(inicio) {
   filtroFerramentas = { inicio: inicio, fim: hojeTexto(), categoria_id: '', item_id: '' };
   mostrarTela('relatorios', { aba: 'ferramentas' });
 }
 
-/* ---------- Números do ano (D43) ---------- */
+/* ---------- Números do ano ---------- */
 
 /**
  * Mostra os números do ano que já temos e, se passaram de 1 minuto ou alguém salvou algo, busca os novos.
@@ -167,7 +167,7 @@ function filtroDesde(inicio) { return { inicio: inicio, fim: hojeTexto(), catego
 
 /* ---------- Busca ---------- */
 
-/** Busca de qualquer item pelo código ou descrição; clicar no resultado abre o item (Enter abre o primeiro, D22). */
+/** Busca de qualquer item pelo código ou descrição; clicar no resultado abre o item (Enter abre o primeiro). */
 function buscaRapida(itens) {
   var campoBusca = el('input', { type: 'search', placeholder: 'Buscar item por código ou descrição', 'aria-label': 'Buscar item' });
   var resultados = el('ul', { class: 'lista busca-resultados' });
@@ -197,7 +197,7 @@ function buscaRapida(itens) {
 
 /* ---------- Cartões ---------- */
 
-/** Linha: baixas (R$) acumuladas no mês atual, com o mês passado inteiro ao fundo, tracejado (D23). */
+/** Linha: baixas (R$) acumuladas no mês atual, com o mês passado inteiro ao fundo, tracejado. */
 function cartaoBaixasMes(painel) {
   var titulo = 'Baixas acumuladas no mês, em R$';
   var atual = painel.acumulado_mes, anterior = painel.acumulado_mes_anterior;
@@ -226,7 +226,7 @@ function acabaAntesDaReposicao(item) {
  */
 function prazoInteiro(item) { return Math.ceil(item.prazo_dias); }
 
-/** Até 6 itens que duram menos que prazo + intervalo entre pedidos; em vermelho os que duram menos que o prazo (D23). */
+/** Até 6 itens que duram menos que prazo + intervalo entre pedidos; em vermelho os que duram menos que o prazo. */
 function cartaoAcabam(itens) {
   var lista = itens.filter(function (i) { return i.cobertura_dias !== null && i.cobertura_dias < i.periodo_dias; })
     .sort(function (a, b) { return a.cobertura_dias - b.cobertura_dias; });
@@ -251,7 +251,7 @@ function cartaoAcabam(itens) {
 
 /* ---------- Quadro de número, usado em várias telas ---------- */
 
-/** Quadro com valor em R$, sem centavos; o valor exato aparece ao passar o mouse (D47). */
+/** Quadro com valor em R$, sem centavos; o valor exato aparece ao passar o mouse. */
 function quadroEmReais(titulo, valor, legenda, cor, aoTocar, extra) {
   return quadro(titulo, dinheiroInteiro(valor), legenda, cor, aoTocar, Object.assign({ dica: dinheiro(valor) }, extra || {}));
 }
@@ -259,7 +259,7 @@ function quadroEmReais(titulo, valor, legenda, cor, aoTocar, extra) {
 /**
  * Quadro de número. legenda: um texto ou uma lista (uma linha cada); [nome, valor] põe o valor à direita.
  * cor: 'vermelho', 'amarelo' ou 'verde' pintam o número; 'texto' diminui a letra (quando não é número); vazio = branco.
- * extra (opcional, D29): {selo: {texto, cor}} selo antes da legenda;
+ * extra (opcional): {selo: {texto, cor}} selo antes da legenda;
  * {dica: '...'} texto ao passar o mouse.
  */
 function quadro(titulo, numero, legenda, cor, aoTocar, extra) {
@@ -271,13 +271,13 @@ function quadro(titulo, numero, legenda, cor, aoTocar, extra) {
   var bloco = el('div', atributos, [
     el('div', { class: 'titulo' }, titulo),
     el('div', { class: 'numero' }, numero),
-    // O selo fica na mesma linha da primeira legenda, que diz contra o que ele compara (D29).
+    // O selo fica na mesma linha da primeira legenda, que diz contra o que ele compara.
     legendas.map(function (t, i) {
       if (Array.isArray(t)) return el('div', { class: 'legenda dupla' }, [el('span', {}, t[0]), el('b', {}, t[1])]);
       var selo = (i === 0 && extra.selo) ? el('span', { class: 'selo ' + extra.selo.cor }, extra.selo.texto) : null;
       return el('div', { class: 'legenda' + (selo ? ' com-selo' : '') }, [selo, t]);
     })
   ]);
-  return aoTocar ? acionavelPeloTeclado(bloco, aoTocar) : bloco; // Tab e Enter também abrem (D22)
+  return aoTocar ? acionavelPeloTeclado(bloco, aoTocar) : bloco; // Tab e Enter também abrem
 }
 </script>

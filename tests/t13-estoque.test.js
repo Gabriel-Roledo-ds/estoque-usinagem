@@ -21,7 +21,7 @@ test('detalhe responde onde está a broca, com data e responsável do último en
   assert.strictEqual(d.item.indicador.cor, 'vermelho'); // total 5 < mínimo 10
   assert.strictEqual(d.item.categoria, 'Broca / Ponta');
   var item = s.app.carregarDados(s.token).itens[0];
-  assert.strictEqual(item.locais_texto, 'M1, M2'); // só os títulos (D04)
+  assert.strictEqual(item.locais_texto, 'M1, M2'); // só os títulos
   assert.strictEqual(item.em_uso, 3);
   assert.strictEqual(item.valor_total, 50);
   assert.strictEqual(item.valor_em_uso, 30);

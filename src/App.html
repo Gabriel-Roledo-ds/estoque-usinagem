@@ -9,18 +9,18 @@ var App = {
   usuario: null,
   telas: {},        // cada Tela*.html se registra aqui
   telaAtual: null,
-  visita: null,     // tela aberta agora: {nome, parametros} (D39)
-  visitadas: [],    // telas de antes, para o botão Voltar
-  passos: [],       // o que foi aberto dentro da tela atual e o Voltar fecha antes de sair dela (D42)
+  visita: null,     // tela aberta agora: {nome, parametros}
+  visitadas: [],    // telas já visitadas, para o botão Voltar
+  passos: [],       // o que foi aberto dentro da tela atual e o Voltar fecha antes de sair dela
   dados: null,      // cadastros carregados (itens com saldo, máquinas, config...)
-  salvos: 0,        // quantas vezes algo foi salvo: denuncia uma resposta pedida antes disso (D44)
+  salvos: 0,        // quantas vezes algo foi salvo: serve para descartar uma resposta que foi pedida antes do último salvamento
   buscandoPorTras: false,
-  painelDoAno: null // números do ano do Início: {dados, recebido_em, salvos} (D43)
+  painelDoAno: null // números do ano do Início: {dados, recebido_em, salvos}
 };
 
 var CHAVE_TOKEN = 'estoque_usinagem_token';
-// Idade dos dados carregados (seção 12, D44): até 1 minuto, servem como estão; até 10, a tela abre na hora e
-// busca os novos por trás; mais que isso, espera os novos.
+// Idade dos dados já carregados: até 1 minuto, são usados como estão; até 10, a tela abre na hora e
+// busca os novos em segundo plano; mais que isso, a tela espera os novos chegarem.
 var IDADE_DADOS_NOVOS_MS = 60 * 1000;
 var IDADE_MAXIMA_DADOS_MS = 10 * 60 * 1000;
 
@@ -33,7 +33,7 @@ function chamarSemSessao(nomeFuncao) {
   return new Promise(function (resolver, rejeitar) {
     var execucao = google.script.run
       .withSuccessHandler(function (r) {
-        // Medição simples: aparece no console do navegador (seção 12).
+        // Medição simples: aparece no console do navegador.
         if (window.console) console.log('[tempo] ' + nomeFuncao + ': ' + (Date.now() - inicio) + ' ms');
         resolver(r);
       })
@@ -91,12 +91,12 @@ function lembrado(chave, padrao) {
   } catch (e) { return padrao; }
 }
 
-/* ---------- Menu (seção 7, D46) ---------- */
+/* ---------- Menu ---------- */
 
 /**
  * Estrutura do menu. Cada item abre uma tela com parâmetros.
  * "titulo" é o nome no alto da tela, quando é diferente do texto do menu.
- * "compras: true" só aparece com as compras ligadas nas Configurações (D18).
+ * "compras: true" só aparece com as compras ligadas nas Configurações.
  */
 var MENU = [
   { texto: 'Início', titulo: 'Visão geral', tela: 'inicio' },
@@ -115,9 +115,9 @@ var MENU = [
   { texto: 'Relatórios', grupo: [
     { texto: 'Ferramentas e insumos', tela: 'relatorios', parametros: { aba: 'ferramentas' } },
     { texto: 'Máquinas', tela: 'relatorios', parametros: { aba: 'maquinas' } },
-    { texto: 'Comparar anos', tela: 'relatorios', parametros: { aba: 'anos' } } // D28
+    { texto: 'Comparar anos', tela: 'relatorios', parametros: { aba: 'anos' } }
   ] },
-  { texto: 'Histórico', tela: 'historico' }, // todas as ações, quem fez e quando (D49, D50)
+  { texto: 'Histórico', tela: 'historico' }, // todas as ações, quem fez e quando
   { texto: 'Cadastros', grupo: [
     { texto: 'Itens', tela: 'cadastros', parametros: { tabela: 'itens' } },
     { texto: 'Máquinas e uso comum', tela: 'cadastros', parametros: { tabela: 'maquinas' } },
@@ -130,14 +130,14 @@ var MENU = [
 /** Chave que identifica uma tela com seus parâmetros, para marcar o item ativo do menu. */
 function chaveDaTela(tela, parametros) {
   parametros = parametros || {};
-  // A Sugestão de compra de um item abre pela Lista de compras (D30).
+  // A Sugestão de compra de um item abre pela Lista de compras.
   if (tela === 'relatorios' && parametros.itemId) return 'pedidos:lista';
-  // Relatórios sem aba abre Ferramentas e insumos (D30).
+  // Relatórios sem aba abre Ferramentas e insumos.
   if (tela === 'relatorios' && !parametros.aba) return 'relatorios:ferramentas';
   return tela + ':' + (parametros.tipo || parametros.tabela || parametros.aba || '');
 }
 
-/** D18: lista de compras, pedidos e sugestão só com "usar_compras" = sim. */
+/** Lista de compras, pedidos e sugestão de compra só aparecem com "usar_compras" = sim. */
 function comprasLigadas() {
   return !!(App.dados && App.dados.config && String(App.dados.config.usar_compras).toLowerCase() === 'sim');
 }
@@ -251,7 +251,7 @@ function mostrarTela(nome, parametros, voltando) {
   window.scrollTo(0, 0);
 }
 
-/* ---------- Botão Voltar (D39) ---------- */
+/* ---------- Botão Voltar ---------- */
 
 var MAXIMO_DE_VISITADAS = 30;
 
@@ -268,7 +268,7 @@ function registrarVisita(nome, parametros, voltando) {
 }
 
 /**
- * Anota algo que abriu dentro da tela (formulário, item escolhido...), para o Voltar fechar antes de sair dela (D42).
+ * Anota algo que abriu dentro da tela (formulário, item escolhido...), para o botão Voltar fechar isso antes de sair da tela.
  * elemento = o que apareceu; fechar = função que volta ao que era. Não precisa avisar quando fecha por outro botão:
  * o Voltar ignora o que já não está visível.
  */
@@ -283,7 +283,7 @@ function ultimoPassoAberto() {
   return null;
 }
 
-/** Fecha o que estiver aberto dentro da tela (D42); sem nada, abre a tela anterior; sem nenhuma, o Início. */
+/** Fecha o que estiver aberto dentro da tela; sem nada, abre a tela anterior; sem nenhuma, o Início. */
 function voltarTela() {
   var passo = ultimoPassoAberto();
   if (passo) {
@@ -400,7 +400,7 @@ function gravarComBotao(botao, acao, textoEnquanto) {
   });
 }
 
-/** Identificador único de cada gravação (regra 7: toque duplo não grava duas vezes). */
+/** Identificador único de cada gravação (com ele, um toque duplo em Salvar grava uma vez só). */
 function novoIdRequisicao() {
   return Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 10);
 }
@@ -425,8 +425,7 @@ function dataBR(texto) {
   return d[2] + '/' + d[1] + '/' + d[0] + (partes[1] ? ' ' + partes[1] : '');
 }
 
-/** 1234.5 -> "R$ 1.234,50" */
-/** Inteiro com separador de milhar: 7506 -> "7.506" (D29). Números com casas decimais ficam como estão. */
+/** Inteiro com separador de milhar: 7506 -> "7.506". Números com casas decimais ficam como estão. */
 function numeroBR(valor) {
   var n = Number(valor);
   if (valor === '' || valor === null || valor === undefined || isNaN(n)) return valor === undefined || valor === null ? '' : String(valor);
@@ -440,7 +439,7 @@ function dinheiro(valor) {
   return 'R$ ' + partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + partes[1];
 }
 
-/** 1234.5 -> "R$ 1.235", para os números grandes dos quadros (D47). O valor exato vai na dica do quadro. */
+/** 1234.5 -> "R$ 1.235", para os números grandes dos quadros. O valor exato vai na dica do quadro. */
 function dinheiroInteiro(valor) { return 'R$ ' + numeroBR(Math.round(Number(valor) || 0)); }
 
 /** 12.5 -> "12,50" (para o campo de valor). Vazio fica vazio. */
@@ -453,7 +452,7 @@ function valorParaCampo(valor) {
 
 /**
  * Busca de novo no servidor os cadastros e o saldo de cada item (uma chamada só).
- * Se alguém salvou algo enquanto a resposta vinha, ela pode ter o saldo de antes: joga fora e pede outra (D44).
+ * Se alguém salvou algo enquanto a resposta vinha, ela pode trazer o saldo antigo: descarta e pede outra.
  */
 function recarregarDados() {
   var salvos = App.salvos;
@@ -467,7 +466,7 @@ function recarregarDados() {
   });
 }
 
-/** Reaproveita os dados se forem recentes; senão busca de novo, por trás ou esperando (seção 12, D44). */
+/** Reaproveita os dados se forem recentes; senão busca de novo, em segundo plano ou esperando, conforme a idade deles. */
 function garantirDadosRecentes() {
   var idade = App.dados ? Date.now() - App.dados.recebido_em : Infinity;
   if (idade >= IDADE_MAXIMA_DADOS_MS) return recarregarDados();
@@ -475,7 +474,7 @@ function garantirDadosRecentes() {
   return Promise.resolve(App.dados);
 }
 
-/** Busca os dados sem segurar a tela (uma busca por vez). Sem internet, fica com os que já tem. */
+/** Busca os dados em segundo plano, uma busca por vez. Sem internet, a tela continua com os que já tinha. */
 function atualizarPorTras() {
   if (App.buscandoPorTras) return;
   App.buscandoPorTras = true;
@@ -495,7 +494,7 @@ function redesenharSePuder() {
   window.scrollTo(0, altura);
 }
 
-/** Há uma janela aberta, um passo aberto (D42) ou o cursor em algo da tela (um texto, uma lista, um quadro)? */
+/** A pessoa está no meio de algo? (janela ou formulário aberto, ou o cursor num campo, lista ou quadro) */
 function telaEmUso() {
   if (document.getElementById('janela')) return true;
   if (App.passos.some(function (p) { return p.elemento.offsetParent; })) return true;
@@ -515,7 +514,7 @@ function buscarNaLista(tabela, id) {
 /** Troca (ou inclui) um registro na lista da tela depois de salvar. */
 function atualizarNaLista(tabela, registro) {
   App.salvos++;
-  // Os totais (baixas do mês, por exemplo) mudaram: a próxima tela já busca os novos por trás (D44).
+  // Os totais (baixas do mês, por exemplo) mudaram: a próxima tela já busca os novos em segundo plano.
   App.dados.recebido_em = Math.min(App.dados.recebido_em, Date.now() - IDADE_DADOS_NOVOS_MS);
   var lista = App.dados[tabela];
   for (var i = 0; i < lista.length; i++) {
@@ -567,7 +566,7 @@ function fotoUrl(fotoId) {
   return fotoId ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fotoId) + '&sz=w200' : '';
 }
 
-/** Foto pequena do item; só carrega quando aparece na tela (seção 12). */
+/** Foto pequena do item; só carrega quando aparece na tela. */
 function fotoDoItem(item) {
   return item.foto_id ? el('img', { class: 'foto', src: fotoUrl(item.foto_id), alt: '', loading: 'lazy' }) : el('div', { class: 'foto' });
 }
@@ -577,7 +576,7 @@ function seloIndicador(indicador) {
   return el('span', { class: 'selo ' + indicador.cor }, indicador.texto);
 }
 
-/* ---------- Computador (D21, D22) ---------- */
+/* ---------- Computador ---------- */
 
 /** Tela larga com mouse: o uso principal. No celular o cursor não vai sozinho para um campo (abriria o teclado). */
 function ehComputador() {
@@ -599,8 +598,7 @@ function acionavelPeloTeclado(elemento, acao) {
   return elemento;
 }
 
-/** "Uso comum (2), T-101 (1)": cada local de Em uso com a quantidade (D22). */
-/** Locais resumidos para a tabela (D29): "T-101, CC-201 +5". */
+/** Locais resumidos para a tabela: "T-101, CC-201 +5" (dois locais e mais cinco). */
 function resumoLocais(item, quantos) {
   var locais = item.locais || [];
   var nomes = locais.slice(0, quantos || 2).map(function (l) { return tituloDoLocal(l.maquina_id); });
@@ -629,7 +627,7 @@ function botaoConfirmar(texto, textoConfirmar, classe, acao) {
 }
 
 /**
- * O servidor recusou porque outra pessoa mudou o mesmo campo (D41): busca os dados de novo,
+ * O servidor recusou porque outra pessoa mudou o mesmo campo: busca os dados de novo,
  * redesenha com aoAtualizar e mostra o aviso. Qualquer outro erro segue como está.
  */
 function seOutraPessoaMudou(erro, aoAtualizar) {
@@ -682,7 +680,7 @@ function formularioCadastro(tabela, inicial, aoSalvar, aoCancelar) {
   }
   if (tabela === 'usuarios') {
     texto('nome', 'Nome');
-    // O e-mail completo não vem do servidor (D48): ao editar, o campo começa vazio.
+    // O e-mail completo não vem do servidor: ao editar, o campo começa vazio.
     texto('email', 'E-mail (o mesmo que a pessoa vai usar para entrar)', { type: 'email', value: '',
       placeholder: inicial.id ? inicial.email + ' (deixe vazio para manter)' : '' });
   }
@@ -712,7 +710,7 @@ function formularioCadastro(tabela, inicial, aoSalvar, aoCancelar) {
     Object.keys(leitores).forEach(function (k) { valores[k] = leitores[k](); });
     return valores;
   }
-  var original = inicial.id ? lerCampos() : null; // como estava ao abrir: o servidor grava só o que mudou (D41)
+  var original = inicial.id ? lerCampos() : null; // como estava ao abrir: o servidor grava só o que mudou
   salvar.addEventListener('click', function () {
     var registro = lerCampos();
     if (inicial.id) registro.id = inicial.id;
@@ -733,7 +731,7 @@ function formularioCadastro(tabela, inicial, aoSalvar, aoCancelar) {
 }
 
 /**
- * Lista de escolha com a opção "Cadastrar novo" (seção 7): abre o formulário ali mesmo
+ * Lista de escolha com a opção "Cadastrar novo": abre o formulário ali mesmo
  * e já deixa o novo cadastro selecionado. Devolve {elemento, valor(), definir(id)}.
  * opcoes = {filtro(registro) -> bool, extras: [{valor, texto}] no começo da lista}
  */
@@ -842,7 +840,7 @@ function notaMesesIncompletos(meses) {
 }
 
 /**
- * Tabela de meses: com mais de 12 linhas, fica recolhida atrás de um botão na tela (D27).
+ * Tabela de meses: com mais de 12 linhas, fica recolhida atrás de um botão na tela.
  * No papel sai sempre aberta (regra .recolhida em Estilo.html).
  */
 function tabelaDeMeses(tabela, quantidade) {
@@ -856,12 +854,12 @@ function tabelaDeMeses(tabela, quantidade) {
   return el('div', {}, [botao, caixa]);
 }
 
-/* ---------- Janela, lista de registros e ficha (D25) ---------- */
+/* ---------- Janela, lista de registros e ficha ---------- */
 
 /**
  * Janela por cima da tela (fecha no ✕, no Esc ou no "← Voltar"). Não sai na impressão.
  * Devolve {trocar(conteudo, titulo, aoVoltar)} para trocar o que aparece dentro (lista <-> ficha).
- * aoVoltar, opcional: o que o "← Voltar" faz (padrão: fecha a janela; D39).
+ * aoVoltar, opcional: o que o "← Voltar" faz (padrão: fecha a janela).
  */
 function abrirJanela(titulo, conteudo) {
   var antiga = document.getElementById('janela');
@@ -998,7 +996,7 @@ function iniciarApp() {
   if (!token) { mostrarTela('login'); return; }
   App.token = token;
   carregando(document.getElementById('conteudo'), 'Carregando...');
-  // Uma chamada só: confere a sessão e já traz os dados (seção 12).
+  // Uma chamada só: confere a sessão e já traz os dados.
   recarregarDados().then(function (dados) {
     entrarComDados(dados.usuario);
   }).catch(function (erro) {

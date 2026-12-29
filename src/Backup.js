@@ -1,6 +1,6 @@
 /**
  * Backup.js
- * Cópia diária da planilha numa pasta do Drive, mantendo as últimas 30 (seção 10).
+ * Cópia diária da planilha numa pasta do Drive, mantendo as últimas 30.
  *
  * Uma vez, no editor: execute instalarBackupDiario. Ele cria o gatilho que roda fazerBackup todo dia de madrugada.
  * Para restaurar: execute restaurarUltimoBackup no editor (ver docs/manual.md).
@@ -14,13 +14,13 @@ var INTERVALO_MINIMO_BACKUP_MS = 6 * 60 * 60 * 1000;
 /**
  * Exceção à regra da sessão: roda pelo gatilho e não devolve dados.
  * Como qualquer pessoa com o link poderia chamá-la, ela não copia de novo se já houver
- * um backup das últimas 6 horas (senão alguém poderia empurrar os backups antigos para fora das 30 cópias).
+ * um backup das últimas 6 horas (senão, chamando a função 30 vezes, alguém apagaria todos os backups antigos).
  */
 function fazerBackup() {
   var maisRecente = listarBackups_(pastaDeBackup_())[0];
   if (maisRecente && Date.now() - maisRecente.getDateCreated().getTime() < INTERVALO_MINIMO_BACKUP_MS) return;
   copiarParaBackup_();
-  // Conferência diária da aba saldos (D26): refaz a partir de movimentos e anota o que estava diferente.
+  // Conferência diária da aba saldos: refaz a partir de movimentos e anota o que estava diferente.
   var r = comBloqueio_(function () { return recalcularSaldos_(); });
   if (r.diferentes.length) Logger.log('Saldos conferidos: ' + r.diferentes.length + ' itens estavam diferentes (' + r.diferentes.join(', ') + ').');
 }
@@ -66,9 +66,9 @@ function restaurarDoArquivo_(idArquivo) {
     var destino = planilha_();
     Object.keys(ESQUEMA).forEach(function (nome) {
       var abaOrigem = origem.getSheetByName(nome);
-      // Backup antigo pode não ter "fechamentos" (D24) nem "historico_cadastros" (D40): mantém a aba atual, que só cresce.
+      // Um backup antigo pode não ter as abas "fechamentos" e "historico_cadastros": nesse caso, ficam as atuais.
       if (!abaOrigem && (nome === 'fechamentos' || nome === 'historico_cadastros')) return;
-      if (nome === 'saldos') return; // é refeita no fim, a partir dos movimentos restaurados (D26)
+      if (nome === 'saldos') return; // é refeita no fim, a partir dos movimentos restaurados
       if (!abaOrigem) throw new Error('O backup não tem a aba ' + nome + '.');
       var colunas = ESQUEMA[nome].length;
       var linhas = Math.max(abaOrigem.getLastRow(), 1);
@@ -80,7 +80,7 @@ function restaurarDoArquivo_(idArquivo) {
       for (var i = 0; i < linhasDestino; i++) vazio.push(new Array(colunas).fill(''));
       abaDestino.getRange(1, 1, linhasDestino, colunas).setValues(vazio);
       abaDestino.getRange(1, 1, linhas, colunas).setValues(valores.map(function (l) { return l.map(valorParaPlanilha_); }));
-      completarCabecalho_(nome); // backup de antes de uma coluna nova (D35)
+      completarCabecalho_(nome); // o backup pode ser de antes de uma coluna nova
     });
     limparCache_();
     recalcularSaldos_();

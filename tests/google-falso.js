@@ -4,8 +4,8 @@
  * Não é perfeita: o que depende do Google de verdade continua na lista "testar no Google".
  */
 
-// leituras (opcional): conta as células lidas por aba, para os testes de leitura rápida (D26).
-// Em _idas (não enumerável) anota cada ida à planilha: última linha, ler e gravar (D44).
+// leituras (opcional): conta as células lidas por aba, para os testes de leitura rápida.
+// Em _idas (não enumerável) anota cada ida à planilha: última linha, ler e gravar.
 function criarAba(nome, leituras) {
   var linhas = []; // matriz de valores
   function ida(oque) { if (leituras) leituras._idas.push(nome + ': ' + oque); }

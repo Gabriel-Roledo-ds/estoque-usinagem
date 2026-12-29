@@ -7,7 +7,7 @@ var carregar = require('./carregar');
  * App com sessão e cadastros prontos:
  * - local 1 = "Uso comum" (criado pelo montarPlanilha)
  * - máquinas 2 = M1 (Torno) e 3 = M2 (Torno CNC)
- * - compras ligadas (usar_compras = sim, D18), para testar pedidos e sugestão
+ * - compras ligadas (usar_compras = sim), para testar pedidos e sugestão
  * - item 1 = Broca 8 mm (código 0001, categoria 2, valor R$ 10,00)
  */
 function cenario() {

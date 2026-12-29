@@ -1,10 +1,10 @@
 <script>
 /**
  * SeletorItem.html
- * Escolha de item, igual em todas as telas (seção 7): caixa de categoria e busca por código ou descrição.
+ * Escolha de item, igual em todas as telas: caixa de categoria e busca por código ou descrição.
  * A lista mostra foto, descrição, código e estoque total. Tem "Cadastrar novo" para incluir o item sem sair da tela.
  *
- * Teclado (D22): setas ↑ ↓ andam pela lista e Enter escolhe.
+ * Teclado: setas ↑ ↓ andam pela lista e Enter escolhe.
  *
  * Uso: var s = criarSeletorItem({aoEscolher: function (item) {...}}); area.appendChild(s.elemento);
  * Opções: filtro(item) mostra só alguns itens; textoVazio, quando nenhum passa no filtro; semNovo esconde "Cadastrar novo";
@@ -14,7 +14,7 @@ function criarSeletorItem(opcoes) {
   opcoes = opcoes || {};
   var LIMITE = 40;
   var quantidade = opcoes.quantidade || { campo: 'total', texto: 'total' };
-  // destaque = posição do item marcado pelas setas do teclado (D22); achados = itens mostrados agora.
+  // destaque = posição do item marcado pelas setas do teclado; achados = itens mostrados agora.
   var estado = { categoria: '', busca: '', escolhido: null, destaque: 0, achados: [] };
   var caixa = el('div', { class: 'seletor-item' });
   var categoria = seletor([{ valor: '', texto: 'Todas as categorias' }].concat(ativos('categorias').map(function (c) {
@@ -91,7 +91,7 @@ function criarSeletorItem(opcoes) {
     if (opcoes.aoEscolher) opcoes.aoEscolher(null);
   }
 
-  /** Teclado (D22): setas andam pela lista, Enter escolhe o item marcado. */
+  /** Teclado: setas andam pela lista, Enter escolhe o item marcado. */
   function teclaNaBusca(e) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();

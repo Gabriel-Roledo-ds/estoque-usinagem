@@ -1,6 +1,6 @@
 /**
  * Setup.js
- * Monta as abas da planilha de teste e cadastra o primeiro usuário (seção 9 da especificação).
+ * Monta as abas da planilha e cadastra o primeiro usuário, que é quem executa a função.
  *
  * Como usar: no editor do Apps Script, escolha "montarPlanilha" e clique em Executar.
  * Só funciona com a planilha vazia e para o dono do script.
@@ -24,8 +24,8 @@ function montarPlanilha() {
   gravarLinhasIniciais_('categorias', CATEGORIAS_INICIAIS.map(function (nome, i) {
     return [i + 1, nome, SIM, nome === CATEGORIA_CONSUMIVEL_INICIAL ? SIM : NAO];
   }));
-  gravarLinhasIniciais_('usuarios', [[1, nomeDoEmail_(email), email.toLowerCase(), SIM, SIM]]); // já administrador (D48)
-  // Local de uso comum (ferramentas de acesso de todos), já pronto para usar (seção 2).
+  gravarLinhasIniciais_('usuarios', [[1, nomeDoEmail_(email), email.toLowerCase(), SIM, SIM]]); // quem monta a planilha é o administrador
+  // Local de uso comum (ferramentas de acesso de todos), já pronto para usar.
   gravarLinhasIniciais_('maquinas', [[1, 'Uso comum', SETOR_USO_COMUM, SIM]]);
 
   if (ss.setSpreadsheetTimeZone) ss.setSpreadsheetTimeZone('America/Sao_Paulo');
@@ -36,7 +36,7 @@ function montarPlanilha() {
 
 /**
  * Só o dono do script, executando pelo editor, passa por aqui.
- * Pelo web app (qualquer pessoa) o usuário ativo vem vazio, então a função é recusada.
+ * Quem chega pelo link do app não é identificado pelo Google, então a função é recusada.
  */
 function conferirDonoDoScript_() {
   var dono = (Session.getEffectiveUser().getEmail() || '').toLowerCase();

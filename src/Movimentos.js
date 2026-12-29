@@ -5,11 +5,11 @@
  *
  * Caminho do dado: tela -> registrarMovimento(token, dados) -> validarSessao_ -> comBloqueio_ ->
  * montarMovimento_ (confere campos e cadastros) -> conferirComSaldo_ (Calculos.js, com o saldo da aba saldos)
- * -> inserirLinha_ (movimentos) -> gravarSaldoDoItem_ (Saldos.js, D26).
+ * -> inserirLinha_ (movimentos) -> gravarSaldoDoItem_ (Saldos.js).
  */
 
 var LINHAS_PARA_REPETIDO = 200; // um registro repetido (toque duplo, internet voltando) está sempre entre os últimos
-var DIAS_DO_HISTORICO = 365;    // o detalhe do item mostra os últimos 12 meses (D26)
+var DIAS_DO_HISTORICO = 365;    // o detalhe do item mostra os últimos 12 meses
 
 // Valores especiais que a tela manda (nunca são ids).
 var ORIGEM_ESTOQUE = 'ESTOQUE';           // baixa que saiu do estoque
@@ -29,7 +29,7 @@ function registrarMovimento(token, dados) {
     if (repetido) return respostaMovimento_(repetido, 'Este registro já estava salvo.');
     var movimento = montarMovimento_(dados, usuario);
     var gravado = gravarMovimento_(movimento);
-    // Entrada com outro valor: o cadastro do item passa a ter o preço novo (seção 3).
+    // Entrada com outro valor: o cadastro do item passa a ter o preço novo.
     var item = buscarPorId_('itens', movimento.item_id);
     if (movimento.tipo === TIPOS.ENTRADA && movimento.valor_unitario !== '' &&
       Number(movimento.valor_unitario) !== Number(item.valor_unitario === '' ? NaN : item.valor_unitario)) {
@@ -41,7 +41,7 @@ function registrarMovimento(token, dados) {
 }
 
 /**
- * Grava um movimento já conferido e atualiza o saldo pronto do item (D26). Chamar dentro do bloqueio.
+ * Grava um movimento já conferido e atualiza o saldo pronto do item. Chamar dentro do bloqueio.
  * O saldo vem da aba saldos: não precisa ler o histórico do item.
  */
 function gravarMovimento_(movimento) {
@@ -51,7 +51,7 @@ function gravarMovimento_(movimento) {
   return gravado;
 }
 
-/** Regra 7: o mesmo id_requisicao não grava duas vezes. Procura só nas últimas linhas (D26). */
+/** O mesmo id_requisicao não grava duas vezes (toque duplo em Salvar). Procura só nas últimas linhas. */
 function movimentoPorRequisicao_(idRequisicao) {
   var id = texto_(idRequisicao);
   if (!id) return null;
@@ -62,7 +62,7 @@ function movimentoPorRequisicao_(idRequisicao) {
   return null;
 }
 
-/** Confere os campos de cada tipo (seção 3) e monta a linha a gravar. */
+/** Confere os campos de cada tipo e monta a linha a gravar. */
 function montarMovimento_(dados, usuario) {
   var tipo = texto_(dados.tipo).toUpperCase();
   if ([TIPOS.ENTRADA, TIPOS.EM_USO, TIPOS.TRANSFERENCIA, TIPOS.BAIXA, TIPOS.AJUSTE].indexOf(tipo) < 0) {
@@ -105,8 +105,8 @@ function montarMovimento_(dados, usuario) {
 }
 
 /**
- * Baixa (seção 3): origem (estoque ou local), máquina onde estava sendo usada, turno e motivo.
- * Não há operador: a baixa fica atrelada à máquina (D16).
+ * Baixa: origem (estoque ou local), máquina onde estava sendo usada, turno e motivo.
+ * Não pede quem quebrou, de propósito: a baixa fica ligada à máquina, e não a uma pessoa.
  */
 function montarBaixa_(m, dados, item) {
   var origem = texto_(dados.maquina_id);
@@ -138,7 +138,7 @@ function localExistente_(id, nome) {
   return local;
 }
 
-/** Regra 8: local desativado não recebe Em uso nem transferência. */
+/** Local desativado não recebe Em uso nem transferência. */
 function localAtivo_(id, nome) {
   var local = localExistente_(id, nome);
   if (local.ativo !== SIM) throw new Error(local.titulo + ' está desativado.');
@@ -166,7 +166,7 @@ function conferirTurno_(turno) {
   throw new Error('Escolha o turno: dia, noite ou não identificado.');
 }
 
-/** O motivo depende do item (D35): consumível = consumo ou extravio; ferramenta = desgaste, quebra ou extravio. */
+/** O motivo depende do item: consumível = consumo ou extravio; ferramenta = desgaste, quebra ou extravio. */
 function conferirMotivo_(motivo, item) {
   var t = chaveTexto_(motivo);
   var consumivel = ehConsumivel_(buscarPorId_('categorias', item.categoria_id));
@@ -176,7 +176,7 @@ function conferirMotivo_(motivo, item) {
   return t;
 }
 
-/* ---------- Estorno (seção 5, regra 6) ---------- */
+/* ---------- Estorno ---------- */
 
 /** Anula um movimento errado. O estorno copia item, quantidade, locais e procedência do original. */
 function estornarMovimento(token, movimentoId, observacao, idRequisicao) {
@@ -212,7 +212,7 @@ function estornarMovimento(token, movimentoId, observacao, idRequisicao) {
   });
 }
 
-/** Resposta padrão depois de gravar: confirmação e novo saldo (seção 7), sem reler a planilha. */
+/** Resposta padrão depois de gravar: confirmação e novo saldo, sem reler a planilha. */
 function respostaMovimento_(movimento, mensagem) {
   var saldos = saldosAtuais_();
   var item = paraTela_(buscarPorId_('itens', movimento.item_id));
@@ -242,7 +242,7 @@ function saldoParaTela_(itemId, saldos) {
   };
 }
 
-/* ---------- Detalhe do item (tela Estoque, seção 7) ---------- */
+/* ---------- Detalhe do item (tela Estoque) ---------- */
 
 /**
  * Em estoque, quantidade em cada local com data e responsável do último envio,
@@ -261,7 +261,7 @@ function detalheItem(token, itemId) {
   var saldo = saldoParaTela_(item.id);
 
   saldo.locais.forEach(function (local) {
-    var envio = pronto.envios[String(Number(local.maquina_id))]; // último envio, mesmo se for antigo (D26)
+    var envio = pronto.envios[String(Number(local.maquina_id))]; // último envio, mesmo se for antigo
     if (envio) {
       local.ultimo_envio = dataParaTexto_(envio.data_hora, true);
       local.responsavel = nomes.usuarios[envio.usuario_id] || '';
@@ -284,7 +284,7 @@ function detalheItem(token, itemId) {
   itemTela.indicador = indicadorEstoque_(saldo.total, item.estoque_minimo, margemDoItem_(item, config));
   return {
     item: itemTela, saldo: saldo, historico: historico, pedidos_abertos: linhasAbertasDoItem_(item.id),
-    // Histórico só dos últimos 12 meses; os mais antigos abrem numa lista à parte (D26).
+    // Histórico só dos últimos 12 meses; os mais antigos abrem numa lista à parte.
     historico_desde: dataParaTexto_(desde, false),
     tem_mais_antigos: pronto.primeiro !== null && pronto.primeiro < desde.getTime()
   };

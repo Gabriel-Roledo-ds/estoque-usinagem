@@ -1,15 +1,15 @@
 /**
  * Cadastros.js
  * Categorias, itens, máquinas e uso comum e usuários:
- * incluir, editar, desativar e reativar. Nada é apagado (seção 2): o cadastro fica com ativo = "não".
+ * incluir, editar, desativar e reativar. Nada é apagado: o cadastro fica com ativo = "não".
  * Também carrega tudo o que a tela precisa ao abrir (carregarDados) e grava as Configurações.
  */
 
-// Tabelas que a tela de Cadastros pode mexer.
-var TABELAS_CADASTRO = ['categorias', 'itens', 'maquinas', 'usuarios']; // sem compradores (D32)
+// Tabelas que a tela de Cadastros pode alterar.
+var TABELAS_CADASTRO = ['categorias', 'itens', 'maquinas', 'usuarios'];
 
 /**
- * Carrega tudo o que a tela precisa ao abrir, numa chamada só (seção 12):
+ * Carrega tudo o que a tela precisa ao abrir, numa chamada só:
  * usuário da sessão, config, cadastros e os itens já com saldo, local e valor.
  */
 function carregarDados(token) {
@@ -39,17 +39,17 @@ function cadastroParaTela_(tabela, registro) {
   return paraTela_(registro);
 }
 
-/** Usuário sem o e-mail completo, que nunca sai do servidor (D48). */
+/** Usuário sem o e-mail completo, que nunca sai do servidor. */
 function usuarioParaTela_(usuario) {
   return Object.assign(paraTela_(usuario), { email: mascararEmail_(usuario.email), admin: ehAdministrador_(usuario.id) ? SIM : NAO });
 }
 
-/** Categoria com "consumivel" sempre preenchido, também em planilha de antes da D35. */
+/** Categoria com "consumivel" sempre preenchido, também numa planilha antiga, sem essa coluna. */
 function categoriaParaTela_(categoria) {
   return Object.assign(paraTela_(categoria), { consumivel: ehConsumivel_(categoria) ? SIM : NAO });
 }
 
-/** Números do painel do Início (D15). As datas já saem em texto "aaaa-mm-dd". */
+/** Números do painel do Início. As datas já saem em texto "aaaa-mm-dd". */
 function painelParaTela_(config) {
   var hoje = new Date();
   return calcularPainel_(lerMovimentosDesde_(inicioDosRecentes_(config, hoje)), config, hoje);
@@ -58,9 +58,9 @@ function painelParaTela_(config) {
 var SEGUNDOS_DO_PAINEL_DO_ANO = 600;
 
 /**
- * Números do ano do Início (D43): ver calcularPainelDoAno_. Chamada separada de carregarDados,
+ * Números do ano do Início: ver calcularPainelDoAno_. Chamada separada de carregarDados,
  * porque lê 12 meses de movimentos: assim abrir o app não fica mais lento.
- * A resposta fica guardada por até 10 minutos (D44). refazer = true ("Atualizar números") não usa a guardada.
+ * A resposta fica guardada por até 10 minutos. refazer = true ("Atualizar números") não usa a guardada.
  */
 function painelDoAno(token, refazer) {
   validarSessao_(token);
@@ -83,7 +83,7 @@ function chaveDoPainelDoAno_(config, hoje) {
 }
 
 /**
- * Desde quando o Início e o Estoque precisam dos movimentos (D26): o mais antigo entre 90 dias
+ * Desde quando o Início e o Estoque precisam dos movimentos: o mais antigo entre 90 dias
  * (quadros e "Parado"), a janela de consumo (cobertura) e o início do mês anterior (comparação do painel).
  */
 function inicioDosRecentes_(config, hoje) {
@@ -102,7 +102,7 @@ function linhasAguardandoEntrega_() {
 
 /**
  * Acrescenta aos itens o que a tela mostra: em estoque, em uso por local, estoque total,
- * indicador do mínimo e valores (seção 4).
+ * indicador do mínimo e valores.
  */
 function completarItensParaTela_(itens, config) {
   var base = baseJustificativa_(inicioDosRecentes_(config, new Date())); // saldos, movimentos recentes e prazos, lidos uma vez só
@@ -115,7 +115,7 @@ function completarItensParaTela_(itens, config) {
 }
 
 /**
- * Cobertura em dias, prazo de entrega e se o item está parado (D23).
+ * Cobertura em dias, prazo de entrega e se o item está parado.
  * A cobertura usa a mesma conta da Sugestão de compra, também com as compras desligadas.
  */
 function completarIndicadores_(item, base) {
@@ -146,7 +146,7 @@ function completarItem_(item, saldo, titulos, config) {
 /**
  * Inclui (sem id) ou edita (com id) um cadastro.
  * Exemplo: salvarCadastro(token, 'maquinas', {titulo: 'D600', setor: 'Torno CNC'})
- * original (só ao editar) = os campos como estavam quando o formulário abriu; ver juntarEdicao_ (D41).
+ * original (só ao editar) = os campos como estavam quando o formulário abriu; ver juntarEdicao_.
  */
 function salvarCadastro(token, tabela, registro, idRequisicao, original) {
   var usuario = validarSessao_(token);
@@ -158,7 +158,7 @@ function salvarCadastro(token, tabela, registro, idRequisicao, original) {
       var antes = registro.id ? buscarPorId_(tabela, registro.id) : null;
       if (registro.id && !antes) throw new Error('Cadastro não encontrado.');
       if (tabela === 'usuarios' && antes) {
-        // O formulário não recebe o e-mail: vazio = manter o atual (D48).
+        // O formulário não recebe o e-mail: vazio = manter o atual.
         registro = Object.assign({}, registro, { email: texto_(registro.email) || antes.email });
         original = original && { nome: original.nome };
       }
@@ -171,7 +171,7 @@ function salvarCadastro(token, tabela, registro, idRequisicao, original) {
         limpo.ativo = SIM;
         gravado = inserirLinha_(tabela, limpo);
       }
-      if (tabela === 'categorias' || tabela === 'usuarios') completarCabecalho_(tabela); // planilha de antes da D35 e da D48
+      if (tabela === 'categorias' || tabela === 'usuarios') completarCabecalho_(tabela); // uma planilha antiga pode não ter as colunas mais novas
       anotarCadastro_(usuario, tabela, antes, gravado, antes ? ACOES_CADASTRO.EDITOU : ACOES_CADASTRO.CADASTROU);
       var tela = cadastroParaTela_(tabela, gravado);
       if (tabela === 'itens') {
@@ -197,7 +197,7 @@ function desativarCadastro(token, tabela, id) {
     conferirPodeDesativar_(tabela, atual, usuario);
     var gravado = atualizarLinha_(tabela, id, { ativo: NAO });
     anotarCadastro_(usuario, tabela, atual, gravado, ACOES_CADASTRO.DESATIVOU);
-    if (tabela === 'usuarios') encerrarSessoesDoUsuario_(atual.id); // seção 9: perde o acesso na hora
+    if (tabela === 'usuarios') encerrarSessoesDoUsuario_(atual.id); // a pessoa perde o acesso na hora
     return { ok: true, mensagem: tabela === 'usuarios' ? 'Acesso retirado.' : 'Cadastro desativado.', registro: cadastroParaTela_(tabela, gravado) };
   });
 }
@@ -222,7 +222,7 @@ function reativarCadastro(token, tabela, id) {
 }
 
 /**
- * Passa a administração para outro usuário ativo (D48). Quem passou deixa de ser administrador.
+ * Passa a administração para outro usuário ativo. Quem passou deixa de ser administrador.
  * Marca o novo antes de desmarcar o antigo: se algo parar no meio, sempre sobra um administrador.
  */
 function passarAdministracao(token, usuarioId) {
@@ -245,9 +245,9 @@ function passarAdministracao(token, usuarioId) {
 }
 
 /**
- * Tela Configurações: estoque mínimo padrão e margem de alerta padrão (D07).
+ * Tela Configurações: estoque mínimo padrão e margem de alerta padrão.
  * valores = {estoque_minimo_padrao, margem_alerta, usar_compras ('sim' ou 'não'; opcional)}
- * original = os mesmos campos como estavam quando a tela abriu; ver juntarEdicao_ (D41).
+ * original = os mesmos campos como estavam quando a tela abriu; ver juntarEdicao_.
  */
 function salvarConfiguracoes(token, valores, original) {
   var usuario = validarSessao_(token);
@@ -270,7 +270,7 @@ function salvarConfiguracoes(token, valores, original) {
   });
 }
 
-/* ---------- Duas pessoas editando o mesmo cadastro (D41) ---------- */
+/* ---------- Duas pessoas editando o mesmo cadastro ---------- */
 
 /**
  * Junta o que a pessoa mudou com o que está na planilha agora.
@@ -384,7 +384,7 @@ function conferirUnico_(tabela, coluna, valor, idAtual, mensagem) {
   if (repetido) throw new Error(mensagem);
 }
 
-/** Regras de desativação (seção 5, regra 9). */
+/** Recusa desativar o que ainda está em uso: item com saldo, local com ferramentas, categoria com itens ativos. */
 function conferirPodeDesativar_(tabela, atual, usuario) {
   if (tabela === 'usuarios' && Number(atual.id) === Number(usuario.id)) {
     throw new Error('Você não pode desativar o seu próprio usuário.');

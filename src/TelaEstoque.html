@@ -1,10 +1,9 @@
 <script>
 /**
  * TelaEstoque.html
- * Lista do estoque (seção 7): filtros Local, Mínimo, Situação (D23) e Categoria, busca, quadros com o valor em R$, as baixas de 90 dias,
- * o estoque parado,
- * tabela no notebook e cartões no celular. O item abre com o saldo em cada local, histórico e estorno.
- * Usa os dados já carregados (seção 12, D44).
+ * Lista do estoque: busca, filtros (Local, Mínimo, Situação e Categoria) e quadros com o valor em R$, as baixas de 90 dias
+ * e o estoque parado. A lista é uma tabela no computador e cartões no celular. O item abre com o saldo em cada local, histórico e estorno.
+ * Usa os dados já carregados.
  */
 registrarTela('estoque', {
   abrir: function (area, parametros) {
@@ -15,14 +14,14 @@ registrarTela('estoque', {
       mostrarAviso(erro.message, 'erro');
     });
   },
-  // Dados novos que chegaram por trás (D44). O item aberto fica como está: ele tem a sua própria busca.
+  // Dados novos que chegaram em segundo plano. O item aberto fica como está: ele tem a sua própria busca.
   redesenhar: function (area, parametros) { if (!parametros.itemId) desenharLista(area); }
 });
 
 // Filtros ficam guardados enquanto o app está aberto (o Início também usa o "minimo").
 var filtroEstoque = { local: '', minimo: '', situacao: '', categoria: '', busca: '' };
 
-// Filtro "Situação" (D23). acabaAntesDaReposicao fica em TelaInicio.html.
+// Filtro "Situação". acabaAntesDaReposicao fica em TelaInicio.html.
 var SITUACOES = {
   acabam: { texto: 'Acabam antes da reposição', confere: function (i) { return acabaAntesDaReposicao(i); } },
   parado: { texto: 'Parados há 90 dias', confere: function (i) { return i.parado; } }
@@ -33,7 +32,7 @@ function desenharLista(area) {
   var quadros = el('div', { class: 'quadros' });
   var cartao = el('section', { class: 'cartao' });
   var resumo = el('p', { class: 'dica' });
-  var tabela = el('div', { class: 'tabela-rolavel tabela-fixa so-notebook' }); // cabeçalho fixo ao rolar (D22)
+  var tabela = el('div', { class: 'tabela-rolavel tabela-fixa so-notebook' }); // cabeçalho fixo ao rolar
   var cartoes = el('div', { class: 'so-celular' });
 
   var local = seletor([{ valor: '', texto: 'Todos' }, { valor: 'estoque', texto: 'Em estoque' }, { valor: 'uso', texto: 'Em uso' }], filtroEstoque.local);
@@ -85,8 +84,8 @@ function desenharLista(area) {
 
     tabela.innerHTML = '';
     tabela.appendChild(el('table', {}, [
-      // "Valor total" fica ao lado de "Estoque total", que é a quantidade a que ele corresponde (D22).
-      // D29: o código fica embaixo da descrição, o fornecedor embaixo da categoria,
+      // "Valor total" fica ao lado de "Estoque total", que é a quantidade a que ele corresponde.
+      // O código fica embaixo da descrição, o fornecedor embaixo da categoria,
       // e "Em uso" mostra o número com os locais resumidos ("T-101 +5"; a lista inteira ao passar o mouse).
       el('tr', {}, ['Descrição padronizada', 'Categoria', 'Em estoque', 'Em uso', 'Estoque total', 'Valor total', 'Mínimo', 'Dura']
         .map(function (t, k) { return el('th', { class: [2, 3, 4, 5, 7].indexOf(k) >= 0 ? 'num' : '' }, t); })),
@@ -116,7 +115,7 @@ function desenharLista(area) {
     if (!itens.length) cartoes.appendChild(el('p', { class: 'dica' }, 'Nenhum item.'));
   }
 
-  // Busca primeiro, na largura toda; os quatro filtros embaixo, numa linha (D33).
+  // Busca primeiro, na largura toda; os quatro filtros embaixo, numa linha.
   cartao.appendChild(el('div', { class: 'filtros filtros-estoque' }, [campo('Busca', busca), campo('Local', local), campo('Mínimo', minimo), campo('Situação', situacao), campo('Categoria', categoria)]));
   cartao.appendChild(el('div', { class: 'linha-botoes' }, [resumo, el('button', { type: 'button', class: 'botao pequeno', style: 'margin-left:auto', onclick: function () {
     carregando(area, 'Atualizando o estoque...');
@@ -129,7 +128,7 @@ function desenharLista(area) {
   preencher();
 }
 
-/** Cobertura em dias ("27 dias", vermelho se dura menos que o prazo) ou "—" sem consumo (D23). */
+/** Cobertura em dias ("27 dias", vermelho se dura menos que o prazo) ou "—" sem consumo. */
 function textoDura(item) {
   if (item.cobertura_dias === null || item.cobertura_dias === undefined) return '—';
   var texto = item.cobertura_dias + (item.cobertura_dias === 1 ? ' dia' : ' dias');
@@ -184,7 +183,7 @@ function abrirDetalhe(area, itemId) {
   });
 }
 
-/** O histórico mostra só os últimos 12 meses (D26). Este botão abre os registros do item de antes disso. */
+/** O histórico mostra só os últimos 12 meses. Este botão abre os registros do item de antes disso. */
 function botaoRegistrosAntigos(d) {
   var vespera = new Date(d.historico_desde + 'T12:00:00');
   vespera.setDate(vespera.getDate() - 1);

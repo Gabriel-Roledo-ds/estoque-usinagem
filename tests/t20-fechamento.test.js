@@ -1,4 +1,4 @@
-// D24: fotografia mensal (aba fechamentos, cópia congelada e gatilho do dia 1º).
+// Fotografia mensal (aba fechamentos, cópia congelada e gatilho do dia 1º).
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');
@@ -44,7 +44,7 @@ test('chamar de novo não duplica nem muda o fechamento; a cópia vai para a pas
   carregar.definirAgora(null);
 });
 
-test('planilha montada antes da D24 (sem a aba) ganha a aba no primeiro fechamento', function () {
+test('planilha antiga, sem a aba, ganha a aba no primeiro fechamento', function () {
   var s = novembroComMovimentos();
   var ss = s.app._google._planilha;
   ss.deleteSheet(ss.getSheetByName('fechamentos'));
@@ -65,7 +65,7 @@ test('instalarFechamentoMensal cria um gatilho só, no dia 1º, e só para o don
   assert.throws(function () { app.instalarFechamentoMensal(); }, /dono/);
 });
 
-test('restaurar um backup de antes da D24 (sem a aba fechamentos) mantém os fechamentos atuais', function () {
+test('restaurar um backup sem a aba fechamentos mantém os fechamentos atuais', function () {
   var s = novembroComMovimentos();
   var ss = s.app._google._planilha;
   ss.deleteSheet(ss.getSheetByName('fechamentos'));

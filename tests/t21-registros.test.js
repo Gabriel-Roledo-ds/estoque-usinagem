@@ -1,4 +1,4 @@
-// D25: lista de registros e ficha (tela "Registros feitos" e clique nos relatórios).
+// Lista de registros e ficha (tela Histórico e clique nos relatórios).
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');
