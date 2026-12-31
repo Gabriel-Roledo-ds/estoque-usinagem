@@ -1,4 +1,4 @@
-// Código por e-mail e sessão (seção 9 da especificação).
+// Código por e-mail e sessão.
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');

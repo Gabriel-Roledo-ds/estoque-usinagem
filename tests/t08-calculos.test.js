@@ -114,7 +114,7 @@ test('status e pendente de uma linha de pedido: pendente = aprovado - entregue',
   assert.strictEqual(C.statusDaLinha_(linha, 0), 'APROVADO');
   assert.strictEqual(C.statusDaLinha_({ status: 'PEDIDO', qtd_aprovada: '' }, 0), 'PEDIDO');
   assert.strictEqual(C.statusDaLinha_({ status: 'CANCELADO', qtd_aprovada: 8 }, 3), 'CANCELADO');
-  // Aguardando aprovação não conta como pendente (D09).
+  // Aguardando aprovação não conta como pendente.
   assert.strictEqual(C.quantidadePendente_([{ status: 'PEDIDO', qtd_pedida: 6, entregas: [] }, linha]), 5);
 });
 
@@ -142,7 +142,7 @@ test('prazo: menos de 3 itens concluídos usa o config; 3 concluídos em 20, 30 
   assert.strictEqual(p.fonte, 'media');
 });
 
-/* ---------- Justificativa (seção 8) ---------- */
+/* ---------- Justificativa ---------- */
 
 var CONFIG = { janela_consumo_dias: 90, prazo_entrega_dias: 30, intervalo_pedidos_dias: 15, incluir_simulado: 'não' };
 
@@ -153,7 +153,7 @@ function exemploSecao8(extra) {
   return Object.assign({ hoje: HOJE, movimentos: movs, linhas: [], estoque_total: 4, estoque_minimo: 2, config: CONFIG }, extra || {});
 }
 
-test('exemplo da seção 8: previsto 12, sugerido 10; cobertura 45 dias com 10 e cerca de 26 com 5', function () {
+test('exemplo de docs/regras.md: previsto 12, sugerido 10; cobertura 45 dias com 10 e cerca de 26 com 5', function () {
   var conta = C.calcularJustificativa_(exemploSecao8());
   assert.strictEqual(conta.dias_historico, 30);
   assert.strictEqual(conta.baixas, 8);
@@ -165,7 +165,7 @@ test('exemplo da seção 8: previsto 12, sugerido 10; cobertura 45 dias com 10 e
   assert.strictEqual(conta.avisos.length, 0);
 });
 
-test('Em uso não é consumo: só a baixa entra na justificativa (D05)', function () {
+test('Em uso não é consumo: só a baixa entra na justificativa', function () {
   var movs = [mov('ENTRADA', 10, { data_hora: diasAtras(60) }), mov('EM_USO', 6, { maquina_id: 1, procedencia: 'ESTOQUE', data_hora: diasAtras(20) })];
   var conta = C.calcularJustificativa_({ hoje: HOJE, movimentos: movs, linhas: [], estoque_total: 10, estoque_minimo: 2, config: CONFIG });
   assert.strictEqual(conta.baixas, 0);
@@ -220,7 +220,7 @@ test('baixas CARGA_INICIAL e SIMULADO ficam fora da justificativa e dos relatór
   assert.strictEqual(C.calcularJustificativa_({ hoje: HOJE, movimentos: movs, linhas: [], estoque_total: 4, estoque_minimo: 2, config: comSimulado }).baixas, 4);
 });
 
-/* ---------- Painel do Início (D15) ---------- */
+/* ---------- Painel do Início ---------- */
 
 test('painel: baixas do mês (zera no dia 1º), acumulado por dia no mês e motivos de 90 dias; estornos e carga inicial fora', function () {
   var hoje = new Date('2026-12-16T15:00:00Z');
@@ -254,7 +254,7 @@ test('painel: baixas do mês (zera no dia 1º), acumulado por dia no mês e moti
   assert.strictEqual(JSON.stringify(janeiro.acumulado_mes), '[{"data":"2027-01-01","quantidade":0,"valor":0}]');
 });
 
-test('painel: R$ acumulado no mês e o mês anterior inteiro, para comparar no mesmo dia (D23)', function () {
+test('painel: R$ acumulado no mês e o mês anterior inteiro, para comparar no mesmo dia', function () {
   var hoje = new Date('2026-12-10T15:00:00Z');
   var movs = [
     mov('BAIXA', 2, { motivo: 'desgaste', valor_unitario: 10, data_hora: new Date('2026-12-02T15:00:00Z') }),
@@ -285,7 +285,7 @@ test('painel: em 31 de março o mês passado (fevereiro, 28 dias) conta inteiro'
   assert.strictEqual(jan.baixas_mes.valor_anterior_mesmo_dia, 3);
 });
 
-/* ---------- Situação do item e relatórios (D23) ---------- */
+/* ---------- Situação do item e relatórios ---------- */
 
 test('parado: com estoque, sem baixa, Em uso nem transferência em 90 dias; item novo não conta', function () {
   var entrada = mov('ENTRADA', 5, { data_hora: diasAtras(200) });
@@ -324,7 +324,7 @@ test('cobertura: dias inteiros que o estoque total dura; vazia sem consumo', fun
   assert.strictEqual(C.coberturaAtual_({ estoque_total: 7, consumo_diario: 0 }), null);
 });
 
-test('Máquinas: quantidade de cada motivo por máquina (D36); Ferramentas: ajustes por mês sem a carga inicial', function () {
+test('Máquinas: quantidade de cada motivo por máquina; Ferramentas: ajustes por mês sem a carga inicial', function () {
   var movs = [
     mov('BAIXA', 3, { motivo: 'quebra', maquina_uso_id: 1, data_hora: diasAtras(5) }),
     mov('BAIXA', 1, { motivo: 'desgaste', maquina_uso_id: 1, data_hora: diasAtras(5) }),
@@ -349,7 +349,7 @@ test('Máquinas: quantidade de cada motivo por máquina (D36); Ferramentas: ajus
   ]);
 });
 
-/* ---------- Gráficos de período longo (D27) ---------- */
+/* ---------- Gráficos de período longo ---------- */
 
 test('relatório de ferramentas marca o mês incompleto: cortado pelo período ou ainda em andamento', function () {
   // Período de 17/12/2024 a 31/12/2026, com hoje = 16/12/2026 (datas como o servidor as lê, no fuso de São Paulo).
@@ -372,7 +372,7 @@ test('relatório de ferramentas marca o mês incompleto: cortado pelo período o
   assert.strictEqual(novembro.meses[0].parcial, false);
 });
 
-/* ---------- Média de baixas por mês e % por motivo (D31) ---------- */
+/* ---------- Média de baixas por mês e % por motivo ---------- */
 
 test('média de baixas por mês: mês inteiro conta 1, mês incompleto conta a fração dos dias', function () {
   var hoje = new Date('2026-12-16T15:00:00Z');
@@ -409,7 +409,7 @@ test('média de baixas por mês: mês inteiro conta 1, mês incompleto conta a f
   assert.strictEqual(vazio.por_motivo.length, 0);
 });
 
-test('Máquinas: % de cada motivo nas unidades do período (D31)', function () {
+test('Máquinas: % de cada motivo nas unidades do período', function () {
   var movs = [
     mov('BAIXA', 3, { motivo: 'quebra', maquina_uso_id: 1, data_hora: diasAtras(5) }),
     mov('BAIXA', 1, { motivo: 'desgaste', maquina_uso_id: 1, data_hora: diasAtras(5) })

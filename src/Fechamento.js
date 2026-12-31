@@ -1,6 +1,6 @@
 /**
  * Fechamento.js
- * Fotografia mensal (D24, seção 10): todo dia 1º, fecha o mês anterior.
+ * Fotografia mensal: todo dia 1º, fecha o mês anterior.
  * - grava uma linha por item ativo na aba "fechamentos" (saldos do fim do mês, valor, baixas por motivo, ajustes);
  * - guarda uma cópia da planilha na pasta "Estoque Usinagem - fechamentos", que nunca é apagada.
  *
@@ -48,11 +48,11 @@ function fecharMes_(mes) {
   return gravou;
 }
 
-/** Planilha montada antes da D24 não tem a aba: cria com o cabeçalho. */
+/** Uma planilha antiga pode não ter a aba: cria com o cabeçalho. */
 function garantirAbaFechamentos_() {
   var ss = planilha_();
   if (!ss.getSheetByName('fechamentos')) criarAba_(ss, 'fechamentos', ESQUEMA.fechamentos);
-  else completarCabecalho_('fechamentos'); // planilha de antes da D35
+  else completarCabecalho_('fechamentos'); // uma planilha antiga pode não ter as colunas mais novas
 }
 
 function copiarParaFechamentos_(mes) {

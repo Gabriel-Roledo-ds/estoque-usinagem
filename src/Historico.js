@@ -1,13 +1,13 @@
 /**
  * Historico.js
- * Histórico (D40, D49): guarda quem mexeu em cadastros, pedidos e acessos, com o antes e o depois,
+ * Histórico: guarda quem mexeu em cadastros, pedidos e acessos, com o antes e o depois,
  * e monta a lista da tela Histórico, que junta isso com os registros de movimentos.
  *
  * A aba "historico_cadastros" só cresce: nenhuma linha é alterada. Ela é criada sozinha na primeira gravação.
  */
 
 var ACOES_CADASTRO = { CADASTROU: 'CADASTROU', EDITOU: 'EDITOU', DESATIVOU: 'DESATIVOU', REATIVOU: 'REATIVOU',
-  ADMINISTRADOR: 'ADMINISTRADOR', ENTROU: 'ENTROU', SAIU: 'SAIU' }; // acessos (D48, D49)
+  ADMINISTRADOR: 'ADMINISTRADOR', ENTROU: 'ENTROU', SAIU: 'SAIU' }; // acessos
 var ACOES_PEDIDO = { PEDIU: 'PEDIU', APROVOU: 'APROVOU', RECUSOU: 'RECUSOU', CANCELOU: 'CANCELOU',
   ENTREGOU: 'ENTREGOU', DESFEZ_ENTREGA: 'DESFEZ_ENTREGA' };
 
@@ -74,7 +74,7 @@ function textoDosDetalhes_(pares) {
   return pares.map(function (par) { return par[0] + ': ' + par[1]; }).join('\n');
 }
 
-/** Planilha de antes da D40: cria a aba. */
+/** Uma planilha antiga pode não ter a aba: cria. */
 function garantirAbaHistorico_() {
   var ss = planilha_();
   if (!ss.getSheetByName('historico_cadastros')) criarAba_(ss, 'historico_cadastros', ESQUEMA.historico_cadastros);
@@ -140,7 +140,7 @@ function listarHistorico(token, filtro) {
 
 /** As ações da aba que passam no filtro, da mais nova para a mais antiga. */
 function acoesAnotadas_(filtro) {
-  if (!planilha_().getSheetByName('historico_cadastros')) return []; // planilha de antes da D40
+  if (!planilha_().getSheetByName('historico_cadastros')) return []; // planilha antiga, ainda sem a aba
   var periodo = periodoDoFiltro_(filtro);
   return lerTabela_('historico_cadastros').filter(function (l) {
     var quando = new Date(l.data_hora);
@@ -157,7 +157,7 @@ function especieDaAcao_(linha) {
   return linha.tabela === 'usuarios' ? 'acesso' : 'cadastro';
 }
 
-/** Em Tudo, entradas e saídas do app não aparecem: encobririam o que mudou no estoque (D49). */
+/** Em Tudo, entradas e saídas do app não aparecem: encobririam o que mudou no estoque. */
 function apareceNaEscolha_(linha, mostrar) {
   if (mostrar) return especieDaAcao_(linha) + 's' === mostrar;
   return linha.acao !== ACOES_CADASTRO.ENTROU && linha.acao !== ACOES_CADASTRO.SAIU;
@@ -166,7 +166,7 @@ function apareceNaEscolha_(linha, mostrar) {
 function acaoParaTela_(linha) {
   var usuario = buscarPorId_('usuarios', linha.usuario_id) || { nome: '' };
   var tela = Object.assign({ especie: especieDaAcao_(linha) }, paraTela_(linha), { usuario: usuario.nome });
-  if (linha.tabela === 'usuarios') tela.mudancas = mascararEmails_(linha.mudancas); // as de antes da D48 têm o e-mail completo
+  if (linha.tabela === 'usuarios') tela.mudancas = mascararEmails_(linha.mudancas); // linhas antigas podem ter o e-mail completo
   return tela;
 }
 

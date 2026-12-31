@@ -1,4 +1,4 @@
-// Leitura rápida (D26): aba "saldos" e leitura só do período, com 2 anos de dados.
+// Leitura rápida: aba "saldos" e leitura só do período, com 2 anos de dados.
 var test = require('node:test');
 var assert = require('node:assert');
 var cenario = require('./ajuda').cenario;

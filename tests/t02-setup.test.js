@@ -3,12 +3,12 @@ var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');
 
-test('montarPlanilha cria as abas e colunas da especificação', function () {
+test('montarPlanilha cria as abas e colunas do ESQUEMA', function () {
   var app = carregar.carregarApp();
   app.montarPlanilha();
   var ss = app._google._planilha;
   var nomes = ss.getSheets().map(function (a) { return a.getName(); });
-  assert.deepStrictEqual(nomes, ['categorias', 'itens', 'maquinas', 'usuarios', // sem compradores (D32)
+  assert.deepStrictEqual(nomes, ['categorias', 'itens', 'maquinas', 'usuarios',
     'pedidos', 'pedido_itens', 'entregas', 'movimentos', 'config', 'fechamentos', 'saldos', 'historico_cadastros']);
   assert.deepStrictEqual(ss.getSheetByName('movimentos').getRange(1, 1, 1, 17).getValues()[0], [
     'id', 'data_hora', 'tipo', 'item_id', 'quantidade', 'maquina_id', 'maquina_destino_id', 'maquina_uso_id',

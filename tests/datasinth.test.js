@@ -1,4 +1,4 @@
-// A base sintética em datasinth/csv/ tem as colunas da especificação e é gerada pelo mesmo código do app.
+// A base sintética em datasinth/csv/ tem as colunas do ESQUEMA e é gerada pelo mesmo código do app.
 var test = require('node:test');
 var assert = require('node:assert');
 var fs = require('fs');

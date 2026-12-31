@@ -1,4 +1,4 @@
-// D48: só o administrador concede, edita, retira e devolve acesso; a função passa de um usuário para outro.
+// Só o administrador concede, edita, retira e devolve acesso; a função passa de um usuário para outro.
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');

@@ -2,7 +2,9 @@
 
 Este guia monta uma cópia completa do app na sua conta Google, do zero até o primeiro registro. Não precisa de servidor nem de programa pago: o app roda no Google Apps Script e guarda tudo numa planilha sua.
 
-Quem monta a cópia é o **administrador** dela: só essa pessoa concede e retira o acesso das outras, e pode passar a função adiante pela própria tela.
+**Em resumo:** colocar o código no Google, montar a planilha, publicar o app, entrar e cadastrar.
+
+Quem monta a cópia começa como **administrador**: é a pessoa que concede e retira o acesso das outras. Depois, dá para passar essa função adiante pela própria tela.
 
 ## O que é preciso
 - Uma conta Google. A gratuita serve. Numa conta de empresa (Workspace), a política da empresa pode impedir a publicação para "Qualquer pessoa" (passo 3).
@@ -46,10 +48,10 @@ O arquivo `.clasp.json`, criado no passo 3, guarda o ID do seu projeto. O Git j�
 
 ## 2. Montar a planilha
 1. No editor do Apps Script, escolha a função `montarPlanilha` na lista do alto e clique em **Executar**.
-2. Autorize com a sua conta. Se aparecer "O Google não verificou este app", clique em **Avançado > Acessar**: o app é seu, e o código é o que você acabou de colar.
+2. Autorize com a sua conta. Se aparecer "O Google não verificou este app", clique em **Avançado > Acessar**. O Google mostra esse aviso para todo app que ele não analisou, e este é uma cópia que pertence só a você.
 3. Confira na planilha: apareceram 12 abas, e a aba `usuarios` tem o seu e-mail, com `admin` = sim.
 
-As permissões pedidas são estas: a planilha (dados), o Drive (fotos, backups e cópias mensais), o envio de e-mail (código de acesso e avisos) e os gatilhos (tarefas automáticas).
+O app pede permissão para usar a planilha (dados), o Drive (fotos e cópias de segurança), o e-mail (códigos de acesso e avisos) e os acionadores (tarefas automáticas).
 
 ## 3. Publicar
 1. No editor: **Implantar > Nova implantação > engrenagem > App da Web**.
@@ -59,18 +61,18 @@ As permissões pedidas são estas: a planilha (dados), o Drive (fotos, backups e
 "Qualquer pessoa" quer dizer que qualquer um abre a tela de entrada. Só passa dela quem está na aba `usuarios` e recebe o código por e-mail. A planilha não é compartilhada com ninguém.
 
 ## 4. Entrar e dar acesso
-1. Abra o link, digite o seu e-mail e clique em **Receber código**. O código de 8 dígitos chega por e-mail (veja o spam) e vale 10 minutos. O acesso dura 30 dias em cada aparelho.
-2. Em **Cadastros > Usuários**, clique em **Editar** e troque o seu nome: ele começa igual à primeira parte do e-mail.
+1. Abra o link, digite o seu e-mail e clique em **Receber código**. O código chega por e-mail e vale 10 minutos. Se não achar a mensagem, veja o spam.
+2. Em **Cadastros > Usuários**, clique em **Editar** e escreva o seu nome. O app começa usando a primeira parte do seu e-mail.
 3. Para cada pessoa, clique em **+ Conceder acesso**. Ela recebe um e-mail com o link.
 4. Para deixar outra pessoa administrando, clique em **Tornar administrador** na linha dela. Há um administrador por vez.
 
 ## 5. Escolher por onde começar
-**Para experimentar, com dados fictícios:** em **Cadastros > Itens**, clique em **Gerar base de exemplo** (dois cliques). São cerca de 2.700 registros, de janeiro de 2025 até ontem, e pode levar alguns minutos. Tudo fica marcado como simulado.
+**Para experimentar, com dados fictícios:** em **Cadastros > Itens**, clique em **Gerar base de exemplo (desde 2025)** e clique de novo para confirmar. O app cria cerca de 2.700 registros, de janeiro de 2025 até ontem, e pode levar alguns minutos. Na planilha, eles ficam marcados como simulados.
 
-**Para usar de verdade:** use uma planilha nova, sem a base de exemplo.
+**Para usar de verdade:** comece por uma planilha nova, sem a base de exemplo. Se você já criou os dados fictícios nesta, repita os passos 1 a 4 para montar outra cópia. Ela terá um link próprio, e a primeira continua servindo para testes.
 1. Em **Cadastros > Máquinas e uso comum**, cadastre as máquinas.
 2. Em **Cadastros > Itens**, cadastre os itens, com categoria, estoque mínimo e valor.
-3. Conte o que existe no almoxarifado e registre em **Registros > Ajuste**, com a observação "contagem inicial".
+3. Conte o que existe no almoxarifado e registre em **Registros > Ajuste**, com a observação "contagem inicial". Ela aparece como ajuste no relatório do primeiro mês.
 4. O que já está nas máquinas entra em **Registros > Em uso**, com origem **Entrada direta**.
 
 ## 6. Ligar as tarefas automáticas
@@ -81,12 +83,27 @@ No editor do Apps Script, execute uma vez cada função:
 | `instalarBackupDiario` | Cópia da planilha toda madrugada, na pasta "Estoque Usinagem - backups" do Drive (ficam as 30 últimas). A primeira é feita na hora |
 | `instalarFechamentoMensal` | Todo dia 1º, o retrato do mês anterior na aba `fechamentos` e uma cópia permanente no Drive |
 
-## 7. Conferir
-- [ ] Um e-mail que não está cadastrado vê a mesma mensagem e não recebe código.
-- [ ] Uma Entrada, um Em uso e uma Baixa de teste mudam o saldo em **Estoque** e aparecem no **Histórico**. Depois, estorne os três.
-- [ ] Em **Acionadores**, no editor, aparecem as duas tarefas automáticas.
+## 7. Conferir se está tudo certo
+Faça estes testes antes de chamar outras pessoas. Se algum falhar, veja [Se der erro](#se-der-erro).
 
-O roteiro completo está em [`testes-no-google.md`](testes-no-google.md), e o uso do dia a dia em [`manual.md`](manual.md).
+**Acesso**
+- [ ] Um e-mail sem acesso vê a mesma mensagem que os outros, mas não recebe código.
+- [ ] Uma segunda pessoa recebe o aviso por e-mail, entra e não vê botões na lista de usuários.
+
+**Registros**
+- [ ] Uma Entrada, um Em uso e uma Baixa mudam o saldo em **Estoque** e aparecem no **Histórico**. Depois, estorne os três, começando pelo último.
+- [ ] Um item cadastrado com o código `00123` aparece na planilha com os zeros.
+- [ ] A foto de um item, tirada pelo celular, aparece na lista de itens.
+
+**Relatórios**
+- [ ] Clicar numa barra do relatório de Ferramentas abre registros que somam o número clicado.
+- [ ] **Imprimir / salvar PDF** mostra o período, os filtros e as tabelas inteiras.
+
+**Cópias de segurança**
+- [ ] No editor, em **Acionadores**, aparecem as duas tarefas automáticas.
+- [ ] No Drive, a pasta "Estoque Usinagem - backups" já tem uma cópia.
+
+Tudo certo? O uso do dia a dia está no [Manual](manual.md).
 
 ## Atualizar o código depois
 1. Envie os arquivos novos (`npx @google/clasp push -f`, ou cole de novo os que mudaram).

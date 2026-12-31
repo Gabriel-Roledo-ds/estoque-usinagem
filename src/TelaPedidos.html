@@ -1,7 +1,7 @@
 <script>
 /**
  * TelaPedidos.html
- * Lista de compras e controle de pedidos (seção 6).
+ * Lista de compras e controle de pedidos.
  * - Lista de compras: o usuário vai adicionando itens (o sugerido vem preenchido), baixa em PDF ou Word
  *   para anexar ao e-mail do Compras e, se quiser, transforma a lista em pedido.
  * - Controle de pedidos: pedido em grupo, aprovação ("Aprovar todos"), entregas parciais e cancelamento.
@@ -20,7 +20,7 @@ registrarTela('pedidos', {
   }
 });
 
-/** Abre um formulário curto numa área da tela; o Voltar fecha (D42). */
+/** Abre um formulário curto numa área da tela; o Voltar fecha. */
 function mostrarNaArea(area, conteudo) {
   area.innerHTML = '';
   area.appendChild(conteudo);
@@ -31,11 +31,11 @@ function mostrarNaArea(area, conteudo) {
 
 var filtroCompras = { minimo: 'abaixo', categoria: '', busca: '' };
 
-/** Lista guardada no aparelho: [{item_id, quantidade}] e a observação (sem comprador desde a D32). */
+/** Lista guardada no aparelho: [{item_id, quantidade}] e a observação da lista. */
 function listaGuardada() { return lembrado('lista_compras', { itens: [], observacao: '' }); }
 function guardarLista(lista) { lembrar('lista_compras', lista); }
 
-/** "Por quê?": abre a Sugestão de compra do item, com a conta; "← Voltar" volta para cá (D30, D39). */
+/** "Por quê?": abre a Sugestão de compra do item, com a conta; "← Voltar" volta para cá. */
 function botaoPorque(itemId) {
   return el('button', { type: 'button', class: 'botao pequeno', onclick: function () { mostrarTela('relatorios', { itemId: itemId }); } }, 'Por quê?');
 }

@@ -1,7 +1,7 @@
 /**
  * Saldos.js
- * Leitura rápida (D26): a aba "saldos" guarda o saldo pronto de cada item, para o app não precisar
- * ler o histórico inteiro de "movimentos" a cada chamada. Quem manda continua sendo "movimentos".
+ * Leitura rápida: a aba "saldos" guarda o saldo pronto de cada item, para o app não precisar
+ * ler o histórico inteiro de "movimentos" a cada chamada. A fonte dos dados continua sendo "movimentos": esta aba é só uma cópia do resultado.
  *
  * Uma linha por item: em estoque, quantidade em cada local, total de baixas, primeiro movimento
  * e último envio para cada local (texto JSON nas colunas locais e envios).
@@ -102,7 +102,7 @@ function gravarSaldoDoItem_(itemId, saldo, idMovimento) {
   if (CACHE_TABELAS_._saldos) CACHE_TABELAS_._saldos[String(Number(itemId))] = saldo;
 }
 
-/** Cria a aba saldos numa planilha que ainda não a tenha (planilhas de antes da D26). */
+/** Cria a aba saldos numa planilha que ainda não a tenha. */
 function garantirAbaSaldos_() {
   var ss = planilha_();
   if (!ss.getSheetByName('saldos')) criarAba_(ss, 'saldos', ESQUEMA.saldos);

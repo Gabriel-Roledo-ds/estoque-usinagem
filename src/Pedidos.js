@@ -1,6 +1,6 @@
 /**
  * Pedidos.js
- * Controle de pedidos (seção 6): pedido em grupo (Nº SC, data, quem fez) com uma linha por item.
+ * Controle de pedidos: pedido em grupo (Nº SC, data, quem fez) com uma linha por item.
  * Cada linha tem aprovação, entregas (podem ser várias), status e tempos.
  * É separado do estoque: registrar uma entrega aqui NÃO lança Entrada.
  *
@@ -13,7 +13,7 @@
  * Usado pela tela, pela justificativa e pelos relatórios.
  */
 function linhasComEntregas_() {
-  if (!lerTabela_('pedido_itens').length) return []; // nenhum pedido: não precisa ler as outras duas abas (D44)
+  if (!lerTabela_('pedido_itens').length) return []; // nenhum pedido: não precisa ler as outras duas abas
   var pedidos = {};
   lerTabela_('pedidos').forEach(function (p) { pedidos[Number(p.id)] = p; });
   var entregas = {};
@@ -67,7 +67,7 @@ function listarPedidos(token) {
   });
   var grupos = lerTabela_('pedidos').slice().reverse().map(function (p) {
     var g = paraTela_(p);
-    g.feito_por = nomes.usuarios[p.usuario_id] || ''; // quem gerou o pedido no app (D32)
+    g.feito_por = nomes.usuarios[p.usuario_id] || ''; // quem gerou o pedido no app
     g.linhas = porPedido[Number(p.id)] || [];
     g.resumo = resumoDoPedido_(g.linhas);
     g.aberto = g.linhas.some(function (l) { return STATUS_ABERTOS.indexOf(l.status) >= 0; });
@@ -120,7 +120,7 @@ function criarPedido(token, dados, idRequisicao) {
         };
       });
       var pedido = inserirLinha_('pedidos', {
-        numero_sc: texto_(dados.numero_sc), data_pedido: data, comprador_id: '', // sem comprador (D32)
+        numero_sc: texto_(dados.numero_sc), data_pedido: data, comprador_id: '', // coluna sem uso
         usuario_id: Number(usuario.id), observacao: texto_(dados.observacao)
       });
       linhas.forEach(function (l) { l.pedido_id = Number(pedido.id); });
@@ -254,7 +254,7 @@ function lerData_(textoData, nome) {
 }
 
 /**
- * D18: o bloco de compras (lista de compras, pedidos e sugestão de compra)
+ * O bloco de compras (lista de compras, pedidos e sugestão de compra)
  * só funciona com "usar_compras" = sim no config. Desligado, nada é apagado: só fica escondido.
  */
 function comprasLigadas_() {

@@ -1,4 +1,4 @@
-// Dois usuários no app ao mesmo tempo (D41).
+// Dois usuários no app ao mesmo tempo.
 var test = require('node:test');
 var assert = require('node:assert');
 var cenario = require('./ajuda').cenario;

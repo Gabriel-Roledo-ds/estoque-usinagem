@@ -1,4 +1,4 @@
-// Pedidos (seção 6): pedido em grupo, aprovação por item, entregas parciais e cancelamento.
+// Pedidos: pedido em grupo, aprovação por item, entregas parciais e cancelamento.
 // O controle de pedidos é separado do estoque: entrega não lança Entrada.
 var test = require('node:test');
 var assert = require('node:assert');
@@ -21,7 +21,7 @@ function comPedido(q1, q2) {
   return s;
 }
 
-test('cria o pedido em grupo, com quem fez e fornecedor por item; sem comprador (D32)', function () {
+test('cria o pedido em grupo, com quem fez e fornecedor por item; sem comprador', function () {
   var s = comPedido();
   assert.match(s.pedido.mensagem, /Pedido 1 criado com 2 itens/);
   var p = s.app.listarPedidos(s.token).pedidos[0];

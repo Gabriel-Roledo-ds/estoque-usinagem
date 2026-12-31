@@ -1,4 +1,4 @@
-// Velocidade (D44): poucas idas à planilha, painel do ano guardado e dados que se atualizam por trás.
+// Velocidade: poucas idas à planilha, painel do ano guardado e dados que se atualizam em segundo plano.
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');
@@ -131,7 +131,7 @@ function telaComServidor() {
 function dadosCom(total) { return { itens: [{ id: 1, total: total }] }; }
 function esperar() { return new Promise(function (ok) { setTimeout(ok, 5); }); }
 
-test('dados de até 1 minuto não pedem nada; de 1 a 10 abrem na hora e se atualizam por trás; mais velhos esperam', async function () {
+test('dados de até 1 minuto não pedem nada; de 1 a 10 abrem na hora e se atualizam em segundo plano; mais velhos esperam', async function () {
   var t = telaComServidor();
   t.abrirEm('inicio', 0.5);
   assert.strictEqual((await t.garantirDadosRecentes()).itens[0].total, 10);
@@ -169,7 +169,7 @@ test('uma resposta pedida antes de um registro salvo não traz o saldo velho de 
   assert.deepStrictEqual(t.desenhos, ['inicio com saldo 9']);
 });
 
-test('depois de salvar, a próxima tela abre na hora e busca os totais novos por trás', async function () {
+test('depois de salvar, a próxima tela abre na hora e busca os totais novos em segundo plano', async function () {
   var t = telaComServidor();
   t.abrirEm('inicio', 0);
   t.atualizarNaLista('itens', { id: 1, total: 9 });
@@ -205,7 +205,7 @@ test('não redesenha com alguém digitando, com janela ou passo aberto, nem fora
   assert.strictEqual(livre.desenhos.length, 1);
 });
 
-test('sem internet na busca por trás, a tela continua com os dados que tem e tenta de novo depois', async function () {
+test('sem internet na busca em segundo plano, a tela continua com os dados que tem e tenta de novo depois', async function () {
   var t = telaComServidor();
   t.abrirEm('inicio', 5);
   await t.garantirDadosRecentes();

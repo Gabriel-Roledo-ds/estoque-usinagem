@@ -23,7 +23,7 @@ var TIPOS = {
 var PROCEDENCIAS = { ESTOQUE: 'ESTOQUE', ENTRADA_DIRETA: 'ENTRADA_DIRETA' };
 var MOTIVOS = ['desgaste', 'quebra', 'extravio', 'consumo'];     // todos, na ordem em que aparecem nos relatórios
 var MOTIVOS_FERRAMENTA = ['desgaste', 'quebra', 'extravio'];
-var MOTIVOS_CONSUMIVEL = ['consumo', 'extravio'];                 // óleos, fluidos e afins (D35)
+var MOTIVOS_CONSUMIVEL = ['consumo', 'extravio'];                 // óleos, fluidos e afins
 var TURNOS = ['dia', 'noite'];
 var TURNO_NAO_IDENTIFICADO = 'não identificado';
 var ORIGENS = { NORMAL: 'NORMAL', CARGA_INICIAL: 'CARGA_INICIAL', SIMULADO: 'SIMULADO' };
@@ -31,12 +31,12 @@ var STATUS_LINHA = {
   PEDIDO: 'PEDIDO', APROVADO: 'APROVADO', PARCIAL: 'PARCIAL', CONCLUIDO: 'CONCLUIDO',
   RECUSADO: 'RECUSADO', CANCELADO: 'CANCELADO'
 };
-// Linhas de pedido ainda em aberto (seção 6).
+// Linhas de pedido ainda em aberto.
 var STATUS_ABERTOS = ['PEDIDO', 'APROVADO', 'PARCIAL'];
 var UM_DIA_MS = 24 * 60 * 60 * 1000;
 var FUSO_HORAS = -3; // America/Sao_Paulo (sem horário de verão desde 2019)
 
-/* ---------- Saldos (seção 4) ---------- */
+/* ---------- Saldos ---------- */
 
 /** Ids dos movimentos que foram estornados. */
 function idsEstornados_(movimentos) {
@@ -59,7 +59,7 @@ function movimentosValidos_(movimentos) {
 
 /**
  * Saldo de um item: em estoque, quantidade em cada local de Em uso e total de baixas.
- * Também guarda o que a leitura rápida precisa (D26): a data do primeiro movimento (em ms, ou null)
+ * Também guarda o que a leitura rápida precisa: a data do primeiro movimento (em ms, ou null)
  * e o último envio (Em uso ou transferência) para cada local: {local_id: {data_hora: Date, usuario_id}}.
  */
 function saldoVazio_() {
@@ -81,7 +81,7 @@ function baixaDoEstoque_(m) {
 }
 
 /**
- * Aplica um movimento ao saldo de um item (seção 4).
+ * Aplica um movimento ao saldo de um item.
  * em estoque = entradas - em uso (procedência ESTOQUE) + ajustes - baixas no estoque
  * em uso no local L = em uso para L + transferências para L - transferências de L - baixas em L
  */
@@ -105,7 +105,7 @@ function aplicarMovimento_(saldo, m) {
   return saldo;
 }
 
-/** Primeiro movimento e último envio para um local (D26). Envio = Em uso para o local ou transferência para ele. */
+/** Primeiro movimento e último envio para um local. Envio = Em uso para o local ou transferência para ele. */
 function registrarDataEEnvio_(saldo, m) {
   if (!saldo.envios) saldo.envios = {};
   var t = m.data_hora ? new Date(m.data_hora).getTime() : NaN;
@@ -144,7 +144,7 @@ function totalEmUso_(saldo) {
   return total;
 }
 
-/** Estoque total = em estoque + em uso. É com ele que o mínimo é comparado (seção 4). */
+/** Estoque total = em estoque + em uso. É com ele que o mínimo é comparado. */
 function estoqueTotal_(saldo) {
   return saldo.estoque + totalEmUso_(saldo);
 }
@@ -157,10 +157,10 @@ function descreverNegativo_(saldo) {
   return null;
 }
 
-/* ---------- Validações (seção 5) ---------- */
+/* ---------- Validações ---------- */
 
 /**
- * Regra 1: quantidade inteira; maior que zero, exceto no ajuste (aceita negativo, não aceita zero).
+ * Quantidade: número inteiro; maior que zero, exceto no ajuste (aceita negativo, não aceita zero).
  * Devolve a quantidade como número ou lança erro.
  */
 function conferirQuantidade_(tipo, valor) {
@@ -176,7 +176,7 @@ function conferirQuantidade_(tipo, valor) {
 }
 
 /**
- * Regra 12: valor unitário com até 2 casas, zero ou maior. Aceita vírgula ("12,50").
+ * Valor unitário: número com até 2 casas, zero ou maior. Aceita vírgula ("12,50").
  * Vazio = sem valor (devolve '').
  */
 function conferirValor_(valor) {
@@ -195,7 +195,7 @@ function conferirValor_(valor) {
 }
 
 /**
- * Regras 2 a 5: confere os saldos de um item antes de gravar um movimento novo.
+ * Confere os saldos de um item antes de gravar um movimento novo.
  * movimentosDoItem: todos os movimentos já gravados desse item.
  * novo: o movimento a gravar (ainda sem id). Para ESTORNO, "original" é o movimento estornado.
  * nomeLocal(id): devolve o título do local, para a mensagem de erro (opcional).
@@ -203,7 +203,7 @@ function conferirValor_(valor) {
 function conferirSaldos_(movimentosDoItem, novo, original, nomeLocal) {
   var antes = saldosPorItem_(movimentosDoItem)[String(Number(novo.item_id))] || saldoVazio_();
   if (novo.tipo !== TIPOS.ESTORNO) return conferirComSaldo_(antes, novo, nomeLocal);
-  // Regra 5: o estorno também não pode deixar saldo negativo.
+  // O estorno também não pode deixar saldo negativo.
   var semOriginal = movimentosDoItem.concat([{ id: -1, tipo: TIPOS.ESTORNO, estorno_de_id: original.id, item_id: novo.item_id }]);
   var depois = saldosPorItem_(semOriginal)[String(Number(novo.item_id))] || saldoVazio_();
   var problema = descreverNegativo_(depois);
@@ -212,8 +212,8 @@ function conferirSaldos_(movimentosDoItem, novo, original, nomeLocal) {
 }
 
 /**
- * Regras 2 a 5 para um movimento novo (menos estorno), a partir do saldo atual do item (D26: o saldo vem pronto
- * da aba saldos, sem ler o histórico). Devolve o saldo depois do movimento ou lança erro.
+ * Confere um movimento novo (menos estorno) a partir do saldo atual do item, que vem pronto
+ * da aba saldos, sem ler o histórico. Devolve o saldo depois do movimento ou lança erro.
  */
 function conferirComSaldo_(antes, novo, nomeLocal) {
   var q = Number(novo.quantidade);
@@ -241,7 +241,7 @@ function conferirComSaldo_(antes, novo, nomeLocal) {
     }
   }
 
-  // Regra 5: nenhum movimento pode deixar saldo negativo.
+  // Nenhum movimento pode deixar saldo negativo.
   var depois = aplicarMovimento_(copiarSaldo_(antes), novo);
   var problemaNovo = descreverNegativo_(depois);
   if (problemaNovo) throw new Error('Não dá para gravar: ' + problemaNovo + '.');
@@ -259,7 +259,7 @@ function copiarSaldo_(saldo) {
   return { estoque: saldo.estoque, locais: locais, baixas: saldo.baixas, primeiro: saldo.primeiro === undefined ? null : saldo.primeiro, envios: envios };
 }
 
-/** Regra 6: só estorna uma vez e não estorna estorno. Devolve mensagem de erro ou null. */
+/** Um registro só pode ser estornado uma vez, e um estorno não pode ser estornado. Devolve mensagem de erro ou null. */
 function motivoParaNaoEstornar_(original, movimentos) {
   if (!original) return 'Movimento não encontrado.';
   if (original.tipo === TIPOS.ESTORNO) return 'Um estorno não pode ser estornado.';
@@ -267,7 +267,7 @@ function motivoParaNaoEstornar_(original, movimentos) {
   return null;
 }
 
-/* ---------- Indicador do mínimo (seção 4) ---------- */
+/* ---------- Indicador do mínimo ---------- */
 
 /** Margem de alerta do item; vazia = a do config. */
 function margemDoItem_(item, config) {
@@ -302,7 +302,6 @@ function diasEntre_(a, b) {
   return Math.round((new Date(b).getTime() - new Date(a).getTime()) / UM_DIA_MS);
 }
 
-/** "2026-12" no fuso de São Paulo. */
 /** Dia do mês (1 a 31) no fuso de São Paulo. */
 function diaDoMes_(data) {
   return new Date(new Date(data).getTime() + FUSO_HORAS * 3600 * 1000).getUTCDate();
@@ -343,7 +342,7 @@ function mesesEntre_(de, ate) {
   return lista;
 }
 
-/** Origens que entram em relatórios e justificativa (seção 2). */
+/** Origens que entram em relatórios e justificativa. */
 function origensDeRelatorio_(config) {
   var lista = [ORIGENS.NORMAL];
   if (String(config.incluir_simulado).toLowerCase() === 'sim') lista.push(ORIGENS.SIMULADO);
@@ -357,14 +356,14 @@ function movimentosDeRelatorio_(movimentos, config) {
   });
 }
 
-/** A categoria é de consumíveis? Vazio (planilha de antes da D35) = só "Fluido / Óleo". */
+/** A categoria é de consumíveis? Vazio (planilha antiga, sem a coluna) = só "Fluido / Óleo". */
 function ehConsumivel_(categoria) {
   if (!categoria) return false;
   if (vazio_(categoria.consumivel)) return categoria.nome === CATEGORIA_CONSUMIVEL_INICIAL;
   return categoria.consumivel === SIM;
 }
 
-/* ---------- Pedidos (seção 6) ---------- */
+/* ---------- Pedidos ---------- */
 
 /**
  * Resumo de uma linha de pedido a partir das entregas ativas dela.
@@ -414,7 +413,7 @@ function prazoEntrega_(linhasDoItem, prazoPadrao) {
   return { dias: soma / concluidas.length, fonte: 'media', pedidos: concluidas.length };
 }
 
-/** Tempos médios das linhas (seção 6), em dias. Canceladas ficam fora. */
+/** Tempos médios das linhas, em dias. Canceladas ficam fora. */
 function temposMedios_(linhas) {
   var aprov = [], primeira = [], completo = [];
   linhas.forEach(function (l) {
@@ -432,7 +431,7 @@ function temposMedios_(linhas) {
   };
 }
 
-/* ---------- Justificativa de compra (seção 8) ---------- */
+/* ---------- Justificativa de compra ---------- */
 
 /** Cobertura em dias ao comprar Q. null quando não há consumo. */
 function coberturaDias_(conta, q) {
@@ -451,7 +450,7 @@ function calcularJustificativa_(p) {
   var validos = movimentosValidos_(p.movimentos);
   var hoje = new Date(p.hoje);
 
-  // D26: o primeiro movimento pode vir pronto (da aba saldos), quando p.movimentos são só os recentes.
+  // O primeiro movimento pode vir pronto (da aba saldos), quando p.movimentos são só os recentes.
   var primeiro = p.primeiro_movimento === undefined ? null : p.primeiro_movimento;
   if (p.primeiro_movimento === undefined) {
     validos.forEach(function (m) {
@@ -463,7 +462,7 @@ function calcularJustificativa_(p) {
   var diasHistorico = Math.max(1, Math.min(janela, diasDesdePrimeiro));
   var inicio = hoje.getTime() - diasHistorico * UM_DIA_MS;
 
-  // O consumo é a baixa (D05): Em uso não tira nada do estoque total.
+  // O consumo é a baixa: Em uso não tira nada do estoque total.
   var baixas = 0;
   movimentosDeRelatorio_(p.movimentos, config).forEach(function (m) {
     if (m.tipo === TIPOS.BAIXA && new Date(m.data_hora).getTime() >= inicio) baixas += Number(m.quantidade);
@@ -514,18 +513,18 @@ function seriesMensais_(movimentos, config, hoje, meses) {
   return linhas;
 }
 
-/* ---------- Painel do Início (seção 7, D15) ---------- */
+/* ---------- Painel do Início ---------- */
 
 /**
  * Números do painel do Início, a partir dos movimentos (mesmas regras dos relatórios).
  * - baixas_mes: quantidade e valor (R$) das baixas do mês atual (zera todo dia 1º) e
- *   valor_anterior_mesmo_dia: R$ do mês passado de 1º até o mesmo dia (ou até o último dia dele, se for mais curto; D23).
+ *   valor_anterior_mesmo_dia: R$ do mês passado de 1º até o mesmo dia (ou até o último dia dele, se for mais curto).
  * - acumulado_mes: um ponto por dia, de 1º até hoje, com as baixas somadas desde o dia 1º, em unidades e em R$.
  *   A linha só sobe e recomeça no mês seguinte.
- * - acumulado_mes_anterior: o mesmo para o mês passado inteiro, só em R$ (D23).
+ * - acumulado_mes_anterior: o mesmo para o mês passado inteiro, só em R$.
  * - por_motivo: baixas dos últimos 90 dias por motivo.
  * - baixas_90_por_item: valor (R$) das baixas dos últimos 90 dias de cada item, {item_id: valor}
- *   (o quadro do Estoque soma só os itens do filtro; o Início mostra os 5 maiores).
+ *   (o quadro do Estoque soma só os itens do filtro).
  */
 function calcularPainel_(movimentos, config, hoje) {
   var agora = new Date(hoje).getTime();
@@ -583,7 +582,7 @@ function calcularPainel_(movimentos, config, hoje) {
 }
 
 /**
- * Números do ano para o Início (D43), pelas mesmas regras dos relatórios.
+ * Números do ano para o Início, pelas mesmas regras dos relatórios.
  * - ano: total de 1º de janeiro até agora {quantidade, valor}; quebra_desgaste = o mesmo, só destes dois motivos;
  *   por_motivo = sempre os quatro motivos, com pct = % das unidades.
  * - meses: os últimos 12 meses, contando o atual, com as unidades de cada motivo (como no relatório de Ferramentas).
@@ -633,14 +632,14 @@ function baixasPorMes_(meses, baixas, filtro) {
   return linhas;
 }
 
-/** Linhas de pedido em aberto (D43): {total, aprovacao: esperam aprovação, entrega: esperam entrega}. */
+/** Linhas de pedido em aberto: {total, aprovacao: esperam aprovação, entrega: esperam entrega}. */
 function contarPedidosAbertos_(linhas) {
   var abertas = linhas.filter(function (l) { return STATUS_ABERTOS.indexOf(l.status) >= 0; });
   var aprovacao = abertas.filter(function (l) { return l.status === STATUS_LINHA.PEDIDO; }).length;
   return { total: abertas.length, aprovacao: aprovacao, entrega: abertas.length - aprovacao };
 }
 
-/** Perdas (D43) = quebra + extravio: {quantidade, valor, pct}, com pct = % do valor total das baixas. */
+/** Perdas = quebra + extravio: {quantidade, valor, pct}, com pct = % do valor total das baixas. */
 function calcularPerdas_(baixas, valorTotal) {
   var perdas = somarBaixas_(baixas.filter(ehPerda_));
   perdas.pct = valorTotal ? Math.round(perdas.valor / valorTotal * 100) : 0;
@@ -675,12 +674,12 @@ function diasNoMes_(mes) {
   return new Date(Date.UTC(Number(p[0]), Number(p[1]), 0)).getUTCDate();
 }
 
-/* ---------- Situação de cada item (D23) ---------- */
+/* ---------- Situação de cada item ---------- */
 
 var DIAS_PARADO = 90; // sem baixa, Em uso ou transferência há 90 dias: parado
 
 /**
- * Situação de um item para o Estoque e o Início (D23).
+ * Situação de um item para o Estoque e o Início.
  * movimentos = todos os movimentos do item, na ordem da aba; saldo = saldo atual do item.
  * Devolve {parado}: tem estoque total, não teve baixa, Em uso nem transferência nos últimos 90 dias
  * e o primeiro movimento tem mais de 90 dias (item recém-cadastrado não conta).
@@ -689,7 +688,7 @@ function situacaoDoItem_(movimentos, saldo, hoje) {
   var agora = new Date(hoje).getTime();
   var limiteParado = agora - DIAS_PARADO * UM_DIA_MS;
   var validos = movimentosValidos_(movimentos);
-  // D26: com o saldo da aba saldos, o primeiro movimento vem pronto (os movimentos podem ser só os recentes).
+  // Com o saldo da aba saldos, o primeiro movimento vem pronto (os movimentos podem ser só os recentes).
   var temPrimeiro = saldo.primeiro !== undefined && saldo.primeiro !== null;
   var primeiro = temPrimeiro ? saldo.primeiro : Infinity, usadoNoPeriodo = false;
   validos.forEach(function (m) {
@@ -702,13 +701,13 @@ function situacaoDoItem_(movimentos, saldo, hoje) {
   return { parado: parado };
 }
 
-/** Quantos dias inteiros o estoque total dura no ritmo de consumo (D23). null sem consumo. */
+/** Quantos dias inteiros o estoque total dura no ritmo de consumo. null sem consumo. */
 function coberturaAtual_(conta) {
   if (!conta.consumo_diario) return null;
   return Math.floor(conta.estoque_total / conta.consumo_diario + 1e-9);
 }
 
-/* ---------- Fotografia mensal (D24) ---------- */
+/* ---------- Fotografia mensal ---------- */
 
 /** Primeiro instante do mês "aaaa-mm", no fuso de São Paulo. */
 function inicioDoMes_(mes) {
@@ -737,7 +736,7 @@ function mesVazioDoFechamento_() {
 }
 
 /**
- * Linhas do fechamento de um mês "aaaa-mm": uma por item ativo (D24).
+ * Linhas do fechamento de um mês "aaaa-mm": uma por item ativo.
  * Saldos = só movimentos até o fim do mês (rodar mais tarde dá o mesmo retrato).
  * Baixas por motivo e ajustes (R$, com sinal) do mês, pelas regras dos relatórios.
  * Valor unitário = o do item agora.
@@ -770,10 +769,10 @@ function calcularFechamento_(movimentos, itens, config, mes) {
   });
 }
 
-/* ---------- Lista de registros e ficha (D25) ---------- */
+/* ---------- Lista de registros e ficha ---------- */
 
 /**
- * Registros que atendem ao filtro, do mais novo para o mais antigo (D25).
+ * Registros que atendem ao filtro, do mais novo para o mais antigo.
  * filtro (chave ausente ou '' = não filtra; null = "vazio", ex.: baixa sem turno ou máquina não identificada):
  *   inicio, fim (Date), tipo, item_id, categoria_id, local_id (de onde, para onde ou máquina de uso),
  *   usuario_id, mes ("aaaa-mm"), motivo, turno, maquina_uso_id, setor_uso (setor da máquina de uso),
@@ -835,7 +834,7 @@ function mesmoValor_(a, b) {
   return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 }
 
-/* ---------- Relatórios (seção 8) ---------- */
+/* ---------- Relatórios ---------- */
 
 /**
  * Soma quantidade e valor agrupando pelas chaves pedidas.
@@ -858,7 +857,7 @@ function agrupar_(movimentos, chaves) {
 }
 
 /**
- * Como agrupar_, com a quantidade de cada motivo em cada linha (D36):
+ * Como agrupar_, com a quantidade de cada motivo em cada linha:
  * {chaves..., quantidade, valor, motivos: {desgaste: 3, quebra: 1, extravio: 0, consumo: 0}}
  */
 function agruparPorMotivo_(baixas, chaves) {
@@ -892,7 +891,7 @@ function diaDe_(data) {
 }
 
 /**
- * Mês incompleto (D27): o período começa depois do dia 1º, termina antes do último dia, ou o mês ainda
+ * Mês incompleto: o período começa depois do dia 1º, termina antes do último dia, ou o mês ainda
  * não acabou (hoje). Marca parcial = true e os dias que entram (parcial_de e parcial_ate, "aaaa-mm-dd").
  */
 function marcarMesesIncompletos_(linhasMes, inicio, fim, hoje) {
@@ -910,7 +909,7 @@ function marcarMesesIncompletos_(linhasMes, inicio, fim, hoje) {
 }
 
 /**
- * Quantos meses tem o período, para a média de baixas por mês (D31, D38). Mês inteiro conta 1; mês incompleto
+ * Quantos meses tem o período, para a média de baixas por mês. Mês inteiro conta 1; mês incompleto
  * conta a fração dos dias que entram (15 de 30 dias = 0,5). Vai do início (ou do primeiro mês com baixa)
  * até o fim ou hoje, o que vier antes. Sem baixas e sem início: 0.
  */
@@ -930,13 +929,13 @@ function mesesNoPeriodo_(meses, inicio, fim, hoje) {
   return total;
 }
 
-/** Média por mês, com uma casa nas unidades e centavos no R$; 0 sem meses (D31). */
+/** Média por mês, com uma casa nas unidades e centavos no R$; 0 sem meses. */
 function mediaPorMes_(total, meses, reais) {
   if (!meses) return 0;
   return reais ? centavos_(total / meses) : Math.round(total / meses * 10) / 10;
 }
 
-/** % de cada motivo nas unidades do período, inteira (D31). */
+/** % de cada motivo nas unidades do período, inteira. */
 function comPorcentagem_(porMotivo, total) {
   return porMotivo.map(function (l) {
     l.pct = total ? Math.round(l.quantidade / total * 100) : 0;
@@ -974,7 +973,7 @@ function calcularRelatorioFerramentas_(movimentos, linhas, filtro, config, categ
   var total = 0, valor = 0;
   baixas.forEach(function (b) { total += Number(b.quantidade); valor += valorDe_(b.quantidade, b.valor_unitario); });
   valor = centavos_(valor);
-  // Média de baixas por mês (D31, D38): o mês incompleto conta pela fração dos dias.
+  // Média de baixas por mês: o mês incompleto conta pela fração dos dias.
   var nMeses = mesesNoPeriodo_(linhasMes, filtro.inicio, filtro.fim, filtro.hoje);
   var porItem = agruparPorMotivo_(baixas, ['item_id']).map(function (l) { l.media_mes = mediaPorMes_(l.quantidade, nMeses); return l; });
   return {
@@ -987,14 +986,14 @@ function calcularRelatorioFerramentas_(movimentos, linhas, filtro, config, categ
     categoria_maior_perda: categoriaComMaiorPerda_(baixas, categoriaDoItem),
     meses: linhasMes,
     baixas_por_item: porItem,
-    por_maquina: agruparPorMotivo_(baixas, ['maquina_uso_id']), // a mesma tabela do relatório de Máquinas (D36)
+    por_maquina: agruparPorMotivo_(baixas, ['maquina_uso_id']), // a mesma tabela do relatório de Máquinas
     baixas_por_turno: agrupar_(baixas, ['turno']),
     tempos: temposMedios_(linhasPeriodo),
     ajustes: ajustesPorMes_(movimentos, filtro, config, permitido)
   };
 }
 
-/* ---------- Comparar anos (D28) ---------- */
+/* ---------- Comparar anos ---------- */
 
 /**
  * Baixas de um ano contra as de outro, mês a mês, pelas regras dos relatórios (como o relatório de Ferramentas).
@@ -1003,7 +1002,7 @@ function calcularRelatorioFerramentas_(movimentos, linhas, filtro, config, categ
  * - meses: 12 linhas {mes: '01'..'12', a, b, diferenca, variacao, parcial}; a = ano, b = comparado.
  *   Mês depois de hoje = null (ainda não aconteceu). parcial = o mês de hoje, ainda em andamento.
  * - acumulado: de 1º de janeiro até o corte (hoje, ou 31/12 se o ano já acabou), nos dois anos, com a variação.
- * - por_motivo e por_categoria: {motivo ou categoria_id, a, b, variacao}, no mesmo período do acumulado (D36).
+ * - por_motivo e por_categoria: {motivo ou categoria_id, a, b, variacao}, no mesmo período do acumulado.
  * categoriaDoItem = {item_id: categoria_id}
  */
 function calcularComparacaoAnos_(movimentos, filtro, config, hoje, categoriaDoItem) {
@@ -1092,7 +1091,7 @@ function anosComDados_(saldos, hoje) {
 }
 
 /**
- * Ajustes de contagem por mês no período (D23): quantidade e R$ dos ajustes para mais e para menos.
+ * Ajustes de contagem por mês no período: quantidade e R$ dos ajustes para mais e para menos.
  * Carga inicial fica fora (regras de relatório). Muitos ajustes para menos = baixa que não foi registrada.
  */
 function ajustesPorMes_(movimentos, filtro, config, permitido) {
@@ -1130,7 +1129,7 @@ function calcularRelatorioMaquinas_(movimentos, filtro, config, categoriaDoItem)
     total_baixas: total,
     valor_baixas: Math.round(valor * 100) / 100,
     por_maquina: agruparPorMotivo_(baixas, ['maquina_uso_id']),
-    por_motivo: comPorcentagem_(agrupar_(baixas, ['motivo']), total), // % das unidades (D31)
+    por_motivo: comPorcentagem_(agrupar_(baixas, ['motivo']), total), // % das unidades
     por_categoria: agrupar_(baixas, ['categoria_id']),
     por_turno: agrupar_(baixas, ['turno'])
   };

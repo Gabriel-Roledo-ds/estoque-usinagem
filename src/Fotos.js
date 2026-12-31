@@ -1,6 +1,6 @@
 /**
  * Fotos.js
- * Foto do item, guardada numa pasta do Drive (seção 2, foto_id).
+ * Foto do item, guardada numa pasta do Drive.
  * A tela reduz a foto antes de enviar (cerca de 600 px), para ficar leve no celular.
  */
 

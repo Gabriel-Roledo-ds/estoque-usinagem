@@ -1,12 +1,12 @@
 // Toda função que a tela pode chamar (nome sem "_" no fim) confere a sessão,
-// menos as exceções da seção 9 da especificação. Este teste acha as funções sozinho.
+// menos as poucas exceções listadas abaixo. Este teste acha as funções sozinho.
 var test = require('node:test');
 var assert = require('node:assert');
 var fs = require('fs');
 var path = require('path');
 var carregar = require('./carregar');
 
-// Exceções: sem sessão (seção 9) ou só para o dono, pelo editor.
+// Exceções: sem sessão (pedir o código, entrar e tarefas automáticas) ou só para o dono, pelo editor.
 var SEM_SESSAO = ['doGet', 'pedirCodigo', 'entrar', 'sair', 'fazerBackup', 'fazerFechamentoMensal'];
 var SO_DONO = ['montarPlanilha', 'instalarBackupDiario', 'restaurarUltimoBackup', 'gerarDadosDeExemplo', 'instalarFechamentoMensal', 'recalcularSaldos'];
 

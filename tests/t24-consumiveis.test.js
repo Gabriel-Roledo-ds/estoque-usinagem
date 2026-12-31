@@ -1,4 +1,4 @@
-// D35: consumíveis (óleo, fluido) têm os motivos Consumo e Extravio, definidos pela categoria.
+// Consumíveis (óleo, fluido) têm os motivos Consumo e Extravio, definidos pela categoria.
 var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');
@@ -18,7 +18,7 @@ function comOleo() {
   return s;
 }
 
-/** Deixa a planilha como era antes da D35: sem as colunas novas. */
+/** Deixa a planilha como uma antiga: sem as colunas de consumíveis. */
 function planilhaAntiga(app) {
   var ss = app._google._planilha;
   var categorias = ss.getSheetByName('categorias');
@@ -55,7 +55,7 @@ test('a categoria marcada passa a valer para os itens dela', function () {
   assert.strictEqual(s.app.salvarCadastro(s.token, 'categorias', { nome: 'Estopa' }).registro.consumivel, 'não');
 });
 
-test('planilha de antes da D35: só "Fluido / Óleo" é consumível, e o cabeçalho se completa ao salvar uma categoria', function () {
+test('planilha antiga, sem a coluna consumivel: só "Fluido / Óleo" é consumível, e o cabeçalho se completa ao salvar uma categoria', function () {
   var s = comOleo();
   planilhaAntiga(s.app);
   var marcadas = s.app.carregarDados(s.token).categorias.filter(function (c) { return c.consumivel === 'sim'; });
@@ -67,7 +67,7 @@ test('planilha de antes da D35: só "Fluido / Óleo" é consumível, e o cabeça
   assert.strictEqual(s.app.carregarDados(s.token).categorias.filter(function (c) { return c.consumivel === 'sim'; }).length, 2);
 });
 
-test('backup de antes da D35 restaura e ganha os títulos das colunas novas', function () {
+test('backup antigo restaura e ganha os títulos das colunas novas', function () {
   var s = comOleo();
   planilhaAntiga(s.app);
   s.app.copiarParaBackup_();

@@ -1,4 +1,4 @@
-// Gráficos próprios em SVG (D45): as contas do desenho, sem navegador.
+// Gráficos próprios em SVG: as contas do desenho, sem navegador.
 var test = require('node:test');
 var assert = require('node:assert');
 var appDaTela = require('./ajuda').appDaTela;
@@ -49,7 +49,7 @@ test('colunas: a altura de cada pedaço é proporcional ao valor, e o total fica
   assert.deepStrictEqual(textos(g.svg, 'total'), ['60', '20']);
 });
 
-test('números: até 12 meses em tudo o que couber; com 25, só os totais; estreito, só último, maior e menor (D27)', function () {
+test('números: até 12 meses em tudo o que couber; com 25, só os totais; estreito, só último, maior e menor', function () {
   assert.strictEqual(textos(colunas(12).svg, 'total').length, 12);
   assert.ok(textos(colunas(12).svg, 'no-pedaco').length > 5);
   assert.strictEqual(textos(colunas(25, 1100).svg, 'total').length, 25);
@@ -63,7 +63,7 @@ test('números: até 12 meses em tudo o que couber; com 25, só os totais; estre
   assert.strictEqual(textos(linha(20).svg, '').length - textos(linha(20).svg, 'eixo').length, 3);
 });
 
-test('rótulos dos meses: todos os que cabem, com o ano só quando ele muda e "*" no incompleto (D27)', function () {
+test('rótulos dos meses: todos os que cabem, com o ano só quando ele muda e "*" no incompleto', function () {
   var doEixo = function (g) { return textos(g.svg, 'eixo').filter(function (x) { return /[a-z]/.test(x); }); };
   assert.strictEqual(doEixo(colunas(12)).join(' '), 'jan fev mar abr mai jun jul ago set out nov dez*'); // um ano só: sem o ano
   assert.strictEqual(doEixo(colunas(14, 1000)).join(' '), 'jan/25 fev mar abr mai jun jul ago set out nov dez jan/26 fev*');
@@ -157,7 +157,7 @@ test('texto de um cadastro nunca vira código dentro do desenho', function () {
   });
 });
 
-test('rosca: o texto do centro diminui para caber, e no papel o desenho fica menor (D47)', function () {
+test('rosca: o texto do centro diminui para caber, e no papel o desenho fica menor', function () {
   var app = appDaTela(['Graficos']);
   var montar = function (centro, noPapel) { return app.montarGrafico('rosca', [['M', 'V'], ['A', 1]], ['#e39a1c'], false, { centro: [centro, 'em baixas'], noPapel: noPapel }, 400); };
   var letra = function (g) { return Number(g.svg.match(/font-size:(\d+)px/)[1]); };

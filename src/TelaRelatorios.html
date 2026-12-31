@@ -1,18 +1,18 @@
 <script>
 /**
  * TelaRelatorios.html
- * Relatórios (seção 8), escolhidos pelo menu Relatórios:
- * - Ferramentas e insumos (D47): faixa de números, valor por motivo, tendência, baixas por mês, gasto por máquina e, embaixo, as tabelas.
+ * Relatórios, escolhidos pelo menu Relatórios:
+ * - Ferramentas e insumos: faixa de números, valor por motivo, tendência, baixas por mês, gasto por máquina e, embaixo, as tabelas.
  * - Máquinas: baixas e R$ por máquina, motivo, categoria e turno.
- * - Comparar anos (D28): as baixas de um ano contra as de outro, mês a mês.
- * - Sugestão de compra de um item (sem entrada no menu): abre pelo "Por quê?" da Lista de compras (D30).
+ * - Comparar anos: as baixas de um ano contra as de outro, mês a mês.
+ * - Sugestão de compra de um item (sem entrada no menu): abre pelo "Por quê?" da Lista de compras.
  * O PDF sai pela impressão do navegador. Gráficos e tabelas usam as mesmas contas.
  */
-// Conferidas juntas, também para daltonismo (D46). Sempre com legenda: a cor nunca é o único sinal.
+// Conferidas juntas, também para daltonismo. Sempre com legenda: a cor nunca é o único sinal.
 var CORES_MOTIVO = { desgaste: '#e39a1c', quebra: '#c8453b', extravio: '#1a9a8a', consumo: '#2f6db5' };
 
 /**
- * Motivos que viram coluna, na ordem das telas (D36): os três da ferramenta sempre; Consumo só se houve
+ * Motivos que viram coluna, na ordem das telas: os três da ferramenta sempre; Consumo só se houve
  * no período; se só houve motivo de consumível, desgaste e quebra somem.
  */
 function motivosNaTela(porMotivo) {
@@ -28,7 +28,7 @@ registrarTela('relatorios', {
   abrir: function (area, parametros) {
     if (parametros.itemId) { abrirJustificativaItem(area, parametros.itemId); return; }
     garantirDadosRecentes().then(function () {
-      // Sem aba, abre Ferramentas e insumos (D30).
+      // Sem aba, abre Ferramentas e insumos.
       var aba = parametros.aba || 'ferramentas';
       if (aba === 'maquinas') relatorioMaquinas(area);
       else if (aba === 'anos') relatorioAnos(area);
@@ -45,7 +45,7 @@ function botaoImprimir() {
   return el('button', { type: 'button', class: 'botao pequeno nao-imprimir', onclick: function () { window.print(); } }, 'Imprimir / salvar PDF');
 }
 
-/** Título do relatório com o botão de PDF ao lado, pequeno (D33). */
+/** Título do relatório com o botão de PDF ao lado, pequeno. */
 function tituloComPdf(texto, comSimulados) {
   var selo = comSimulados ? el('span', { class: 'selo simulado', title: 'Estes números incluem dados simulados (planilha de teste).' }, 'dados simulados') : null;
   return el('div', { class: 'titulo-relatorio' }, [el('h2', {}, [texto + ' ', selo]), botaoImprimir()]);
@@ -76,7 +76,7 @@ function abrirJustificativaItem(area, itemId, quantidade) {
     if (d.inclui_simulado) cartao.appendChild(avisoSimulado(true)); // sem simulado, avisoSimulado devolve null
     c.avisos.forEach(function (a) { cartao.appendChild(el('p', { class: 'alerta' }, 'Aviso: ' + a + '.')); });
 
-    // Primeiro a resposta e o porquê em linguagem simples; a conta técnica fica recolhida (D17).
+    // Primeiro a resposta e o porquê em linguagem simples; a conta técnica fica recolhida.
     cartao.appendChild(el('p', { class: 'resumo-saldo' }, c.sugerido === 0 ? 'Não precisa comprar agora' : 'Comprar ' + c.sugerido + ' unidade' + (c.sugerido === 1 ? '' : 's')));
     cartao.appendChild(el('p', {}, porqueSimples(c)));
     cartao.appendChild(tabelaSugestao(c));
@@ -105,7 +105,7 @@ function abrirJustificativaItem(area, itemId, quantidade) {
     comparar.addEventListener('click', function () { abrirJustificativaItem(area, itemId, q.value); });
     cartao.appendChild(el('div', { class: 'mini-form nao-imprimir' }, [campo('Comparar com outra quantidade', q), comparar]));
     area.appendChild(cartao);
-    if (d.comparacao) abrirPasso(cartao, function () { abrirJustificativaItem(area, itemId); }); // Voltar tira a comparação (D42)
+    if (d.comparacao) abrirPasso(cartao, function () { abrirJustificativaItem(area, itemId); }); // Voltar tira a comparação
     desenharGrafico(grafico, 'colunas', [['Mês', 'Baixas']].concat(d.meses.map(function (m) { return [mesBR(m.mes), m.baixas]; })), [COR_MES_ATUAL]);
   }).catch(function (erro) { area.innerHTML = ''; mostrarAviso(erro.message, 'erro'); });
 }
@@ -141,7 +141,7 @@ function tabelaSugestao(c) {
   ]));
 }
 
-/** A conta da seção 8, passo a passo, com os números do item (fica recolhida). */
+/** A conta da sugestão de compra, passo a passo, com os números do item (fica recolhida). */
 function textoConta(c) {
   var linhas = [
     'Dias analisados: ' + c.dias_historico + ' (os últimos ' + c.janela_dias + ' dias, ou menos se o item é mais novo)',
@@ -176,7 +176,7 @@ function periodoPadrao() {
 
 /**
  * Tabela simples: a última coluna é número. Tabela vazia vira "Sem dados no período".
- * aoClicarLinha(indice), opcional: a linha vira clicável (mouse, Tab e Enter) e abre os registros dela (D25).
+ * aoClicarLinha(indice), opcional: a linha vira clicável (mouse, Tab e Enter) e abre os registros dela.
  * numericas, opcional: posições das colunas de número que vêm como texto (ex.: "R$ 10,00"), alinhadas à direita.
  */
 function tabelaSimples(colunas, linhas, aoClicarLinha, numericas) {
@@ -200,19 +200,19 @@ function cartaoTabela(titulo, colunas, linhas, aoClicarLinha, numericas) {
   return el('section', { class: 'cartao' }, [el('h3', {}, titulo), tabelaSimples(colunas, linhas, aoClicarLinha, numericas)]);
 }
 
-/** Quantidade com a % ao lado, em cinza: "8  28%" (D36). Zero fica sem %. */
+/** Quantidade com a % ao lado, em cinza: "8  28%". Zero fica sem %. */
 function comPct(quantidade, total) {
   return el('span', {}, [numeroBR(quantidade), el('span', { class: 'pct' }, quantidade && total ? ' ' + Math.round(quantidade / total * 100) + '%' : '')]);
 }
 
-/** Baixas por máquina (D36): uma linha por máquina, uma coluna por motivo, Total e R$. Igual nos dois relatórios. */
+/** Baixas por máquina: uma linha por máquina, uma coluna por motivo, Total e R$. Igual nos dois relatórios. */
 function tabelaPorMotivo(porMaquina, motivos, aoClicarLinha) {
   return tabelaSimples(['Máquina'].concat(motivos.map(nomeMotivo), ['Total', 'R$']), porMaquina.map(function (l) {
     return [l.maquina].concat(motivos.map(function (m) { return comPct(l.motivos[m], l.quantidade); }), [l.quantidade, dinheiro(l.valor)]);
   }), aoClicarLinha);
 }
 
-/* ---------- Clique, filtros e impressão (D25) ---------- */
+/* ---------- Clique, filtros e impressão ---------- */
 
 /** No filtro dos registros, o vazio da tabela ("Não identificada", "Sem turno") vira null = "vazio". */
 function valorOuVazio(v) { return v === '' || v === null || v === undefined ? null : v; }
@@ -225,7 +225,7 @@ function verRegistros(base, extra, titulo) {
 // No papel, os filtros já estão no cabeçalho de impressão.
 function linhaDeFiltros(texto) { return el('p', { class: 'secundario nao-imprimir' }, 'Filtros: ' + texto + '.'); }
 
-/** A explicação do relatório e a dica de clique, numa linha só (D36). No papel, só a explicação. */
+/** A explicação do relatório e a dica de clique, numa linha só. No papel, só a explicação. */
 function notaDoRelatorio(texto) {
   return el('p', { class: 'secundario' }, [texto ? texto + ' ' : '',
     el('span', { class: 'nao-imprimir' }, 'Clique num gráfico ou numa linha de tabela para ver os registros, um a um.')]);
@@ -256,8 +256,8 @@ function comoLer(extras) {
 var LINHAS_DE_TABELA_CURTA = 8;
 
 /**
- * Cartões lado a lado no computador; um embaixo do outro no celular (D22).
- * Encaixe (D33): só ficam lado a lado as tabelas curtas (até 8 linhas), duas a duas.
+ * Cartões lado a lado no computador; um embaixo do outro no celular.
+ * Encaixe: só ficam lado a lado as tabelas curtas (até 8 linhas), duas a duas.
  * A tabela longa e o cartão curto que sobrar sozinho ocupam a linha inteira, sem deixar buraco.
  */
 function ladoALado(cartoes) {
@@ -273,7 +273,7 @@ function ladoALado(cartoes) {
   return el('div', { class: 'grade-relatorio' }, ordem);
 }
 
-/** Os motivos sempre na mesma ordem: a das colunas das tabelas (D36). */
+/** Os motivos sempre na mesma ordem: a das colunas das tabelas. */
 function naOrdemDosMotivos(porMotivo) {
   var ordem = Object.keys(CORES_MOTIVO);
   return porMotivo.slice().sort(function (a, b) { return ordem.indexOf(a.motivo) - ordem.indexOf(b.motivo); });
@@ -284,7 +284,7 @@ function quadrosDoTotal(r, abrirTodas) {
   return [quadro('Baixas', numeroBR(r.total_baixas), 'unidades', '', abrirTodas), quadroEmReais('Valor', r.valor_baixas, 'no período', '', abrirTodas)];
 }
 
-/** Um quadro por motivo, com o valor (R$), a quantidade e a % das unidades do período (D22, D31). */
+/** Um quadro por motivo, com o valor (R$), a quantidade e a % das unidades do período. */
 function quadrosPorMotivo(porMotivo, abrir) {
   return naOrdemDosMotivos(porMotivo).map(function (l) {
     return quadroEmReais(nomeMotivo(l.motivo), l.valor, numeroBR(l.quantidade) + ' unidades', '', function () { abrir(l); },
@@ -292,14 +292,14 @@ function quadrosPorMotivo(porMotivo, abrir) {
   });
 }
 
-/** Dois cartões na mesma linha: um maior e um menor (D47). O que vier primeiro fica à esquerda. */
+/** Dois cartões na mesma linha: um maior e um menor. O que vier primeiro fica à esquerda. */
 function doisCartoes(primeiro, segundo, maiorPrimeiro) {
   return el('div', { class: 'painel' }, [
     el('div', { class: maiorPrimeiro ? 'maior' : 'menor' }, primeiro), el('div', { class: maiorPrimeiro ? 'menor' : 'maior' }, segundo)
   ]);
 }
 
-/** Média com uma casa sempre ("7,0", "9,2"), para a coluna ficar alinhada (D31). */
+/** Média com uma casa sempre ("7,0", "9,2"), para a coluna ficar alinhada. */
 function umaCasa(n) { return numeroBR(Math.round(n * 10) / 10) + (Math.round(n * 10) % 10 === 0 ? ',0' : ''); }
 
 function nomeMotivo(m) { return m ? m.charAt(0).toUpperCase() + m.slice(1) : 'Sem motivo'; }
@@ -308,7 +308,7 @@ function nomeMotivo(m) { return m ? m.charAt(0).toUpperCase() + m.slice(1) : 'Se
 function cartaoDeFiltros(campos, gerar, textoBotao) {
   var botao = el('button', { type: 'button', class: 'botao principal' }, textoBotao || 'Gerar');
   botao.addEventListener('click', function () { gravarComBotao(botao, gerar); });
-  // Filtros numa linha, com o botão no fim (D29).
+  // Filtros numa linha, com o botão no fim.
   return { elemento: el('section', { class: 'cartao nao-imprimir' }, [el('div', { class: 'barra-filtros' }, [el('div', { class: 'filtros' }, campos), botao])]), botao: botao };
 }
 
@@ -350,14 +350,14 @@ function seletorItemDoRelatorio(categoriaId, valorAtual) {
   return seletor([{ valor: '', texto: 'Todos' }].concat(itens), valorAtual);
 }
 
-/** Desenho da D47: topo, faixa de números, quatro cartões e, embaixo, as tabelas. */
+/** Na ordem: topo, faixa de números, quatro cartões e, embaixo, as tabelas. */
 function mostrarFerramentas(area, r) {
   area.innerHTML = '';
   var f = filtroFerramentas;
   var periodo = dataBR(f.inicio) + ' a ' + dataBR(f.fim);
   var filtros = 'categoria ' + ((buscarNaLista('categorias', f.categoria_id) || {}).nome || 'todas') +
     ' · item ' + ((buscarNaLista('itens', f.item_id) || {}).descricao || 'todos');
-  // Filtros do relatório que valem também para a lista de registros de cada clique (D25).
+  // Filtros do relatório que valem também para a lista de registros de cada clique.
   var base = { inicio: f.inicio, fim: f.fim, categoria_id: f.categoria_id, item_id: f.item_id, regras_de_relatorio: true };
   var motivos = motivosNaTela(r.por_motivo);
   area.appendChild(cabecalhoDeImpressao('Relatório de ferramentas e insumos', periodo, filtros));
@@ -373,10 +373,10 @@ function mostrarFerramentas(area, r) {
     '% na tabela por máquina = unidades daquele motivo ÷ todas as da máquina.',
     'Ajustes de contagem = diferenças achadas ao contar a prateleira. Muitos ajustes para menos indicam ferramenta que saiu sem registro.'
   ]));
-  if (comprasLigadas()) area.appendChild(cartaoTempos(r.tempos)); // os tempos dos pedidos fazem parte das compras (D18)
+  if (comprasLigadas()) area.appendChild(cartaoTempos(r.tempos)); // os tempos dos pedidos fazem parte das compras
 }
 
-/** Faixa: Baixas, Valor, Custo por desgaste, Perdas, Categoria com maior perda e Máquina com mais gasto (D47). */
+/** Faixa: Baixas, Valor, Custo por desgaste, Perdas, Categoria com maior perda e Máquina com mais gasto. */
 function quadrosDeFerramentas(r, base, periodo) {
   var abrir = function (extra, titulo) { return function () { verRegistros(base, extra, titulo + ' de ' + periodo); }; };
   var desgaste = r.por_motivo.filter(function (l) { return l.motivo === 'desgaste'; })[0] || { valor: 0 };
@@ -415,7 +415,7 @@ function graficosDeFerramentas(area, r, base, periodo, motivos) {
   area.appendChild(doisCartoes(cartaoMesEMotivo(r.meses, motivos, abrirMotivoNoMes), cartaoGastoPorMaquina(r, base), true));
 }
 
-/** Colunas empilhadas por motivo, com o total de cada mês em cima (D27, D47). */
+/** Colunas empilhadas por motivo, com o total de cada mês em cima. */
 function cartaoMesEMotivo(meses, motivos, aoClicar) {
   var grafico = el('div', { class: 'grafico' });
   desenharGrafico(grafico, 'colunas', linhasPorMotivo(meses, motivos), coresDosMotivos(motivos), true,
@@ -442,7 +442,7 @@ function cartaoGastoPorMaquina(r, base) {
     resto > 0 ? el('p', { class: 'secundario' }, 'Mais ' + resto + ' na tabela abaixo.') : null]);
 }
 
-/** As tabelas, com os mesmos números de antes da D47. */
+/** As tabelas do relatório. */
 function tabelasDeFerramentas(area, r, base, motivos) {
   var nomesDosMotivos = motivos.map(nomeMotivo);
   var numerosPorMotivo = function (m) { return motivos.map(function (motivo) { return m[motivo]; }); };
@@ -480,7 +480,7 @@ function cartaoTempos(t) {
 }
 
 /**
- * Tendência de cada motivo (D31), no relatório e no Início: as colunas empilhadas mostram o total, mas escondem
+ * Tendência de cada motivo, no relatório e no Início: as colunas empilhadas mostram o total, mas escondem
  * se a quebra sobe. Sem números nos pontos: as linhas andam juntas e eles se sobrepõem; aparecem ao passar o mouse.
  */
 function cartaoTendencia(meses, motivos, aoClicar) {
@@ -498,7 +498,7 @@ function linhasPorMotivo(meses, motivos) {
   }));
 }
 
-/** Ajustes de contagem por mês (D23): muitos ajustes para menos indicam baixa que não foi registrada. */
+/** Ajustes de contagem por mês: muitos ajustes para menos indicam baixa que não foi registrada. */
 function cartaoAjustes(ajustes, aoClicarMes) {
   var cartao = el('section', { class: 'cartao' }, [el('h3', {}, 'Ajustes de contagem'), tabelaDeMeses(tabelaSimples(['Mês', '+ Qtd', '+ R$', '− Qtd', '− R$'], ajustes.map(function (l) {
     return [mesBR(l.mes), l.mais_qtd, dinheiro(l.mais_valor), l.menos_qtd, dinheiro(l.menos_valor)];
@@ -547,7 +547,7 @@ function mostrarMaquinas(area, r) {
   var f = filtroMaquinas;
   var periodo = dataBR(f.inicio) + ' a ' + dataBR(f.fim);
   var filtros = 'setor ' + (f.setor || 'todos') + ' · máquina ' + ((buscarNaLista('maquinas', f.maquina_id) || {}).titulo || 'todas');
-  // Os filtros do relatório valem pela máquina de uso, como nos números (D25).
+  // Os filtros do relatório valem pela máquina de uso, como nos números.
   var base = { inicio: f.inicio, fim: f.fim, setor_uso: f.setor, regras_de_relatorio: true };
   if (f.maquina_id) base.maquina_uso_id = f.maquina_id;
   area.appendChild(cabecalhoDeImpressao('Relatório de máquinas', periodo, filtros));
@@ -594,7 +594,7 @@ function mostrarMaquinas(area, r) {
   ]));
 }
 
-/* ---------- Comparar anos (D28) ---------- */
+/* ---------- Comparar anos ---------- */
 
 var filtroAnos = null;
 var NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -662,7 +662,7 @@ function mostrarAnos(area, r, f) {
   var filtros = 'medida ' + (emReais ? 'R$' : 'unidades') + ' · categoria ' + ((buscarNaLista('categorias', f.categoria_id) || {}).nome || 'todas') +
     ' · item ' + ((buscarNaLista('itens', f.item_id) || {}).descricao || 'todos');
   var titulo = r.ano + ' comparado com ' + r.comparado;
-  // Filtros do relatório que valem para a lista de registros de cada clique (D25).
+  // Filtros do relatório que valem para a lista de registros de cada clique.
   var base = { categoria_id: f.categoria_id, item_id: f.item_id, regras_de_relatorio: true };
   var abrirMes = function (anoClicado, mm) {
     var fim = new Date(anoClicado, Number(mm), 0).getDate();
@@ -681,7 +681,7 @@ function mostrarAnos(area, r, f) {
   area.appendChild(el('div', { class: 'quadros' }, [
     quadroDoPeriodo('Até ' + dataBR(ac.ate).slice(0, 5) + ' de ' + r.ano, ac.a, function () { abrirAcumulado(r.ano, ac.ate); }),
     quadroDoPeriodo('Mesmo período de ' + r.comparado, ac.b, function () { abrirAcumulado(r.comparado, ac.ate_comparado); }),
-    // Número vermelho quando as baixas sobem e verde quando caem, como o selo do Início (D33).
+    // Número vermelho quando as baixas sobem e verde quando caem, como o selo do Início.
     quadro('Variação', porcento(ac.variacao), ac.variacao === null ? 'sem baixas para comparar' : (ac.diferenca > 0 ? 'a mais' : 'a menos') + ' que em ' + r.comparado,
       ac.variacao === null || !ac.diferenca ? '' : (ac.diferenca > 0 ? 'vermelho' : 'verde'))
   ]));
@@ -689,7 +689,7 @@ function mostrarAnos(area, r, f) {
   var cartao = el('section', { class: 'cartao' }, el('h3', {}, 'Baixas por mês' + (emReais ? ' (R$)' : '')));
   var grafico = el('div', { class: 'grafico' });
   cartao.appendChild(grafico);
-  // Uma linha por ano no mesmo eixo: o ano em azul, mais grossa e com os números; o comparado em cinza (D28).
+  // Uma linha por ano no mesmo eixo: o ano em azul, mais grossa e com os números; o comparado em cinza.
   desenharGrafico(grafico, 'linha', [['Mês', String(r.ano), String(r.comparado)]].concat(r.meses.map(function (l) {
     return [NOMES_MES_CURTO[Number(l.mes) - 1] + (l.parcial ? '*' : ''), l.a, l.b];
   })), [COR_MES_ATUAL, COR_MES_PASSADO], false, {
@@ -709,7 +709,7 @@ function mostrarAnos(area, r, f) {
     abrirMes(l.a === null ? r.comparado : r.ano, l.mes);
   }, [1, 2, 3]));
   area.appendChild(cartao);
-  // O que mudou (D36): mesmo período dos quadros, então as linhas somam o que está neles.
+  // O que mudou: mesmo período dos quadros, então as linhas somam o que está neles.
   var oQueMudou = function (tituloDaTabela, coluna, linhas, nome, filtroDaLinha) {
     return cartaoTabela(tituloDaTabela, [coluna, String(r.ano), String(r.comparado), '%'], linhas.map(function (l) {
       return [nome(l), valor(l.a), valor(l.b), porcento(l.variacao)];

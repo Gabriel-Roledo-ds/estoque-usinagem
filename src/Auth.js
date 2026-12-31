@@ -1,6 +1,6 @@
 /**
  * Auth.js
- * Acesso por código enviado ao e-mail e sessão de 30 dias (seção 9 da especificação).
+ * Acesso por código enviado ao e-mail e sessão de 30 dias.
  *
  * Caminho do dado:
  * 1. pedirCodigo(email): se o e-mail está em "usuarios" e ativo, gera um código de 8 dígitos,
@@ -85,7 +85,7 @@ function sair(token) {
  * Valida a sessão e devolve o usuário. Toda função chamada pela tela começa por aqui.
  * Usuário desativado perde o acesso na hora (a desativação apaga as sessões dele).
  *
- * Para responder mais rápido (seção 12), a sessão já conferida fica até 5 minutos no CacheService.
+ * Para responder mais rápido, a sessão já conferida fica até 5 minutos no CacheService.
  */
 function validarSessao_(token) {
   limparCache_(); // cada chamada da tela começa lendo a planilha de novo
@@ -113,7 +113,7 @@ function validarSessao_(token) {
   return resumo;
 }
 
-/* ---------- Administrador (D48) ---------- */
+/* ---------- Administrador ---------- */
 
 /**
  * O administrador: o usuário ativo com admin = "sim". Se ninguém estiver marcado (planilha de antes da coluna),

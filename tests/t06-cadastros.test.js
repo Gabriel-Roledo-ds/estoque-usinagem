@@ -3,7 +3,7 @@ var test = require('node:test');
 var assert = require('node:assert');
 var carregar = require('./carregar');
 
-test('inclui, edita, desativa e reativa uma máquina (sem operadores: D16)', function () {
+test('inclui, edita, desativa e reativa uma máquina', function () {
   var s = carregar.appComSessao();
   var r = s.app.salvarCadastro(s.token, 'maquinas', { titulo: 'D600', setor: 'Torno CNC', operadores_ids: '3' });
   assert.strictEqual(r.registro.ativo, 'sim');
@@ -32,7 +32,7 @@ test('editar mantendo o próprio nome não conta como repetido', function () {
   assert.ok(s.app.salvarCadastro(s.token, 'categorias', { id: r.registro.id, nome: 'serra exemplo' }).ok);
 });
 
-test('o cadastro de compradores não existe (D32)', function () {
+test('o cadastro de compradores não existe', function () {
   var s = carregar.appComSessao();
   assert.throws(function () { s.app.salvarCadastro(s.token, 'compradores', { nome: 'Comprador' }); }, /Cadastro inválido/);
   assert.strictEqual(s.app.carregarDados(s.token).compradores, undefined);
@@ -68,7 +68,7 @@ test('configurações: mínimo padrão e margem editáveis, só inteiros', funct
   assert.throws(function () { s.app.salvarConfiguracoes('', {}); }, /SESSAO/);
 });
 
-test('compras começam desligadas: pedidos e sugestão são recusados até ligar (D18)', function () {
+test('compras começam desligadas: pedidos e sugestão são recusados até ligar', function () {
   var s = carregar.appComSessao();
   var d = s.app.carregarDados(s.token);
   assert.strictEqual(d.config.usar_compras, 'não');
@@ -101,7 +101,7 @@ test('carregarDados traz cadastros, setores e config numa chamada só', function
   assert.strictEqual(d.maquinas[0].titulo, 'Uso comum');
   assert.strictEqual(d.config.margem_alerta, 2);
   assert.strictEqual(d.pedidos_aguardando, 0);
-  assert.ok(Array.isArray(d.painel.acumulado_mes)); // painel do Início vem junto (D15)
+  assert.ok(Array.isArray(d.painel.acumulado_mes)); // painel do Início vem junto
   assert.strictEqual(d.painel.baixas_mes.valor, 0);
 });
 
@@ -119,7 +119,7 @@ test('toque duplo com o mesmo id de requisição grava uma vez', function () {
   assert.strictEqual(s.app.carregarDados(s.token).usuarios.length, 2);
 });
 
-test('carregarDados: cada item traz cobertura, prazo e parado, também com as compras desligadas (D23, D38)', function () {
+test('carregarDados: cada item traz cobertura, prazo e parado, também com as compras desligadas', function () {
   var s = require('./ajuda').cenario();
   s.app.salvarConfiguracoes(s.token, { estoque_minimo_padrao: 10, margem_alerta: 2, usar_compras: 'não' });
   s.entrada(10);
