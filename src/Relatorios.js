@@ -51,12 +51,13 @@ function compararAnos(token, filtro) {
   if (ano === comparado) throw new Error('Escolha dois anos diferentes.');
   var medida = filtro.medida === 'reais' ? 'reais' : 'unidades';
   var desde = inicioDoMes_(Math.min(ano, comparado) + '-01');
+  var dadosDesde = primeiro === null ? '' : diaDe_(primeiro);
   var r = calcularComparacaoAnos_(lerMovimentosDesde_(desde), {
-    ano: ano, comparado: comparado, medida: medida, itensPermitidos: itensDoFiltro_(lerTabela_('itens'), filtro)
+    ano: ano, comparado: comparado, medida: medida, desde: dadosDesde, itensPermitidos: itensDoFiltro_(lerTabela_('itens'), filtro)
   }, config, hoje, categoriaDeCadaItem_());
   r.por_categoria = r.por_categoria.map(comNomeDaCategoria_(nomesParaTela_()));
   r.anos = anos;
-  r.dados_desde = primeiro === null ? '' : diaDe_(primeiro); // para avisar quando um dos anos começa no meio
+  r.dados_desde = dadosDesde; // para avisar quando um dos anos começa no meio
   r.inclui_simulado = origensDeRelatorio_(config).indexOf(ORIGENS.SIMULADO) >= 0;
   return r;
 }

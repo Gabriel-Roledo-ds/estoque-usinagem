@@ -997,12 +997,14 @@ function calcularRelatorioFerramentas_(movimentos, linhas, filtro, config, categ
 
 /**
  * Baixas de um ano contra as de outro, mês a mês, pelas regras dos relatórios (como o relatório de Ferramentas).
- * filtro = {ano, comparado (números), medida: 'unidades' ou 'reais', itensPermitidos: {item_id: true} ou null}
+ * filtro = {ano, comparado (números), medida: 'unidades' ou 'reais', itensPermitidos: {item_id: true} ou null,
+ *           desde: 'aaaa-mm-dd' do primeiro registro do app, ou ''}
  * Devolve:
  * - meses: 12 linhas {mes: '01'..'12', a, b, diferenca, variacao, parcial}; a = ano, b = comparado.
  *   Mês depois de hoje = null (ainda não aconteceu). parcial = o mês de hoje, ainda em andamento.
  * - acumulado: de 1º de janeiro até o corte (hoje, ou 31/12 se o ano já acabou), nos dois anos, com a variação.
  * - por_motivo e por_categoria: {motivo ou categoria_id, a, b, variacao}, no mesmo período do acumulado.
+ * - resumo: {a, b}, a média e os meses fora do comum de cada ano; ver resumoDoAno_.
  * categoriaDoItem = {item_id: categoria_id}
  */
 function calcularComparacaoAnos_(movimentos, filtro, config, hoje, categoriaDoItem) {
@@ -1026,6 +1028,10 @@ function calcularComparacaoAnos_(movimentos, filtro, config, hoje, categoriaDoIt
     meses.push({ mes: mm, a: a, b: b, diferenca: diferencaOuNull_(a, b), variacao: variacao_(a, b), parcial: filtro.ano + '-' + mm === mesHoje });
   }
 
+  var resumo = function (ano, lado) {
+    return resumoDoAno_(ano, meses.map(function (l) { return l[lado]; }), filtro.desde || '', mesHoje, filtro.medida === 'reais');
+  };
+
   // Acumulado: o mesmo período (dia e mês) nos dois anos.
   var diaHoje = diaDe_(hoje);
   var corte = String(filtro.ano) < diaHoje.slice(0, 4) ? '12-31' : diaHoje.slice(5);
@@ -1044,7 +1050,58 @@ function calcularComparacaoAnos_(movimentos, filtro, config, hoje, categoriaDoIt
   acumulado.diferenca = diferencaOuNull_(acumulado.a, acumulado.b);
   acumulado.variacao = variacao_(acumulado.a, acumulado.b);
   return { ano: filtro.ano, comparado: filtro.comparado, medida: filtro.medida, meses: meses, acumulado: acumulado,
+    resumo: { a: resumo(filtro.ano, 'a'), b: resumo(filtro.comparado, 'b') },
     por_motivo: ladosComVariacao_(porMotivo), por_categoria: ladosComVariacao_(porCategoria) };
+}
+
+var MINIMO_DE_MESES = 6; // com menos meses completos, não dá para dizer o que é normal
+
+/**
+ * A média do ano e os meses fora do comum. valores = os 12 meses, com null no que não aconteceu.
+ * Só os meses completos entram na conta: nem o de hoje, nem os de antes do primeiro registro.
+ * Devolve {meses: 12 x {mes, valor, completo}, meses_completos, media, mediana,
+ *   minimo e maximo (o normal: média menos e mais 2 desvios padrão), fora: [{mes, lado: 'acima' ou 'abaixo'}]}.
+ * Sem mês completo, media = null. Com poucos meses ou sem baixas, minimo e maximo = null e fora = [].
+ */
+function resumoDoAno_(ano, valores, desde, mesHoje, reais) {
+  var meses = valores.map(function (valor, i) {
+    var mes = ano + '-' + doisDigitos_(i + 1);
+    var antesDoApp = mes < desde.slice(0, 7);
+    return { mes: doisDigitos_(i + 1), valor: antesDoApp ? null : valor, completo: mes < mesHoje && mes + '-01' >= desde };
+  });
+  var completos = meses.filter(function (m) { return m.completo; });
+  var numeros = completos.map(function (m) { return m.valor; });
+  var arredondar = function (v) { return reais ? centavos_(v) : Math.round(v * 10) / 10; };
+  var r = { meses: meses, meses_completos: numeros.length, media: null, mediana: null, minimo: null, maximo: null, fora: [] };
+  if (!numeros.length) return r;
+  var media = media_(numeros);
+  r.media = arredondar(media);
+  r.mediana = arredondar(mediana_(numeros));
+  if (numeros.length < MINIMO_DE_MESES || !media) return r;
+  var margem = 2 * desvioPadrao_(numeros);
+  r.minimo = arredondar(Math.max(0, media - margem));
+  r.maximo = arredondar(media + margem);
+  completos.forEach(function (m) {
+    if (m.valor > r.maximo) r.fora.push({ mes: m.mes, lado: 'acima' });
+    if (m.valor < r.minimo) r.fora.push({ mes: m.mes, lado: 'abaixo' });
+  });
+  return r;
+}
+
+function media_(numeros) { return numeros.reduce(function (soma, n) { return soma + n; }, 0) / numeros.length; }
+
+/** O valor do meio, com os números em ordem; se forem pares, a média dos dois do meio. */
+function mediana_(numeros) {
+  var emOrdem = numeros.slice().sort(function (a, b) { return a - b; });
+  var meio = Math.floor(emOrdem.length / 2);
+  return emOrdem.length % 2 ? emOrdem[meio] : (emOrdem[meio - 1] + emOrdem[meio]) / 2;
+}
+
+/** O quanto os números costumam se afastar da média. Divide por n - 1, como o DESVPAD da planilha. */
+function desvioPadrao_(numeros) {
+  var media = media_(numeros);
+  var soma = numeros.reduce(function (total, n) { return total + (n - media) * (n - media); }, 0);
+  return Math.sqrt(soma / (numeros.length - 1));
 }
 
 /** Soma no ano ("a") ou no comparado ("b") da linha deste motivo ou categoria. */

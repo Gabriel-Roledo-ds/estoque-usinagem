@@ -19,6 +19,7 @@ var MARGENS = { topo: 22, direita: 24, baixo: 26 }; // a da esquerda depende dos
 var LARGURA_DO_ROTULO = 46;            // espaço de um rótulo de mês ("jan/25") embaixo do gráfico
 var LARGURA_DE_LETRA = 6.6;            // largura média de um caractere, para saber se o texto cabe
 var MAXIMO_COM_TODOS_OS_NUMEROS = 12;  // até 12 meses, número em tudo; acima, só o que cabe
+var COR_FORA_DO_COMUM = '#c2410c';     // mês fora do normal do ano
 var DISTANCIA_DO_CLIQUE = 30;          // clique até 30 px acima ou abaixo de uma linha vale como clique nela
 var NOMES_MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -32,7 +33,10 @@ var NOMES_MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', '
  *   meses: [{mes: 'aaaa-mm', parcial}]: a primeira coluna vira o rótulo curto de cada mês, com "*" se incompleto;
  *   seriesComNumero: [1]: só essas colunas de "linhas" ganham número;
  *   formatarNumero(v): o texto do número no gráfico; formatarDica(v): o texto ao passar o mouse;
- *   series: {0: {lineWidth, tracejada, area, pontoFinal}}: aparência de cada linha;
+ *   series: {0: {lineWidth, tracejada, area, pontoFinal, pontos}}: aparência de cada linha;
+ *   normal: {media, minimo, maximo}: linha tracejada na média e faixa sombreada entre os limites;
+ *   destacados: {0: true}: só estas linhas ganham número, em outra cor; maiorDoEixo: para dois gráficos na mesma escala;
+ *   larguraDoRotulo: em pixels, para rótulos mais curtos que "jan/25";
  *   passoDosRotulos: 5 mostra um rótulo a cada 5; centro: ['607', 'unidades'] no meio da rosca;
  *   altura: em pixels, no computador; descricao: texto para leitor de tela;
  *   aoClicar(linha, coluna): posição em "linhas" (linha 0 = a primeira de dados); no total, a coluna depois da última série.
@@ -133,7 +137,7 @@ function passoDoEixo(maior) {
 }
 
 function corpoComEixos(g) {
-  var maior = 0;
+  var maior = g.opcoes.maiorDoEixo || 0;
   g.valores.forEach(function (l) { maior = Math.max(maior, g.empilhado ? somaDaLinha(l) : Math.max.apply(null, l.map(Number))); });
   var passo = passoDoEixo(maior);
   var topo = Math.max(passo, Math.ceil(maior / passo - 1e-9) * passo);
@@ -142,7 +146,7 @@ function corpoComEixos(g) {
   var util = g.altura - MARGENS.topo - MARGENS.baixo;
   g.x = function (i) { return g.esquerda + g.passo * (i + 0.5); };            // meio do mês i
   g.y = function (v) { return MARGENS.topo + util * (1 - v / topo); };        // altura do valor v
-  return gradeDoEixo(g, topo, passo) + faixas(g) + rotulosDeBaixo(g) + (g.tipo === 'linha' ? desenhoDasLinhas(g) : desenhoDasColunas(g));
+  return gradeDoEixo(g, topo, passo) + faixaDoNormal(g) + faixas(g) + rotulosDeBaixo(g) + (g.tipo === 'linha' ? desenhoDasLinhas(g) : desenhoDasColunas(g));
 }
 
 function gradeDoEixo(g, topo, passo) {
@@ -155,6 +159,16 @@ function gradeDoEixo(g, topo, passo) {
   return partes.join('');
 }
 
+/** A média tracejada e, se houver limites, a faixa do normal atrás dos pontos. */
+function faixaDoNormal(g) {
+  var n = g.opcoes.normal;
+  if (!n || n.media === null) return '';
+  var x1 = arredondar(g.esquerda), x2 = g.largura - 6, y = arredondar(g.y(n.media));
+  var faixa = n.maximo === null ? '' : '<rect class="normal" x="' + x1 + '" y="' + arredondar(g.y(n.maximo)) + '" width="' + arredondar(x2 - x1) +
+    '" height="' + arredondar(g.y(n.minimo) - g.y(n.maximo)) + '"/>';
+  return faixa + '<line class="media" x1="' + x1 + '" x2="' + x2 + '" y1="' + y + '" y2="' + y + '"/>';
+}
+
 /** Uma faixa invisível por mês, de cima a baixo: é onde o mouse mostra os valores. */
 function faixas(g) {
   return g.valores.map(function (l, i) {
@@ -165,7 +179,7 @@ function faixas(g) {
 /** Rótulos embaixo: só os que cabem inteiros. Um rótulo de mês leva o ano no primeiro de cada ano. */
 function rotulosDeBaixo(g) {
   var area = g.largura - g.esquerda - MARGENS.direita;
-  var cabem = Math.max(2, Math.floor(area / LARGURA_DO_ROTULO));
+  var cabem = Math.max(2, Math.floor(area / (g.opcoes.larguraDoRotulo || LARGURA_DO_ROTULO)));
   var passo = Math.max(g.opcoes.passoDosRotulos || 1, Math.ceil(g.valores.length / cabem));
   var textos = g.opcoes.meses ? rotulosDosMeses(g.opcoes.meses, passo) : g.rotulos;
   // Ao passar o mouse, o mês aparece sempre com o ano.
@@ -225,6 +239,7 @@ function umaLinha(g, k) {
       (jeito.tracejada ? ' stroke-dasharray="5 5"' : '') + ' points="' + pontos + '"/>';
   }).join('');
   var ultimo = trechos.length ? trechos[trechos.length - 1].slice(-1)[0] : null;
+  if (jeito.pontos) trechos.forEach(function (t) { t.forEach(function (p) { desenho += bolinha(p, cor); }); });
   return desenho + (jeito.pontoFinal && ultimo ? bolinha(ultimo, cor) : '');
 }
 
@@ -235,15 +250,32 @@ function numerosDaLinha(g, k) {
   var o = g.opcoes;
   if (!o.numeros || (o.seriesComNumero && o.seriesComNumero.indexOf(k + 1) < 0)) return '';
   var valores = g.valores.map(function (l) { return l[k]; });
-  var textos = valores.map(function (v) { return v ? formatarNoGrafico(g, v) : ''; }); // zero fica sem número
-  var marcados = cabemTodos(g, textos) ? null : destaquesDosValores(valores);
+  var destacados = o.destacados || {};
+  var textos = valores.map(function (v, i) { return v || destacados[i] ? formatarNoGrafico(g, v) : ''; }); // zero fica sem número
+  var marcados = o.destacados || (cabemTodos(g, textos) ? null : destaquesDosValores(valores));
   return textos.map(function (t, i) {
     if (!t || (marcados && !marcados[i])) return '';
     var meia = larguraDoTexto(t) / 2;
-    var x = Math.min(Math.max(g.x(i), meia), g.largura - meia); // nas pontas, o texto não sai do desenho
-    return bolinha({ x: arredondar(g.x(i)), y: arredondar(g.pontos[i][k]) }, g.cores[k]) + textoSvg(x, g.pontos[i][k] - 10, t, '');
+    // Nas pontas, o texto não cobre os números do eixo nem sai do desenho.
+    var x = Math.min(Math.max(g.x(i), g.esquerda + meia), g.largura - meia);
+    var y = destacados[i] ? alturaDoDestaque(g, valores[i], g.pontos[i][k]) : alturaDoNumero(g, i, k, x > g.x(i));
+    return bolinha({ x: arredondar(g.x(i)), y: arredondar(g.pontos[i][k]) }, destacados[i] ? COR_FORA_DO_COMUM : g.cores[k]) + textoSvg(x, y, t, '');
   }).join('');
 }
+
+/** Mês abaixo da média: o número fica embaixo do ponto, longe da linha, se houver espaço. */
+function alturaDoDestaque(g, valor, y) {
+  var abaixo = g.opcoes.normal && valor < g.opcoes.normal.media;
+  return abaixo ? embaixoSeCouber(g, y) : y - 10;
+}
+
+/** Em cima do ponto. Se o texto foi empurrado para a direita e a linha sobe por ali, vai para baixo. */
+function alturaDoNumero(g, i, k, empurrado) {
+  var y = g.pontos[i][k], seguinte = g.pontos[i + 1] ? g.pontos[i + 1][k] : null;
+  return empurrado && seguinte !== null && seguinte < y ? embaixoSeCouber(g, y) : y - 10;
+}
+
+function embaixoSeCouber(g, y) { return y + 20 < g.altura - MARGENS.baixo ? y + 20 : y - 10; }
 
 /** Até 12 meses, e com largura para o texto mais comprido, todos os números aparecem. */
 function cabemTodos(g, textos) {

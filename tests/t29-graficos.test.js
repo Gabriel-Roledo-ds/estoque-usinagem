@@ -165,3 +165,17 @@ test('rosca: o texto do centro diminui para caber, e no papel o desenho fica men
   assert.ok(letra(montar('R$ 12.345,6 mil')) < 20);
   assert.ok(montar('607', true).altura < montar('607').altura);
 });
+
+test('no celular, o número do primeiro mês não cobre o eixo nem a linha que sobe', function () {
+  var desenhar = function (valores) {
+    var linhas = [['Mês', '2026']].concat(valores.map(function (v, i) { return [t.NOMES_MES_CURTO[i], v]; }));
+    var g = t.montarGrafico('linha', linhas, ['#2f6db5'], false, { numeros: true, formatarNumero: function (v) { return 'R$ ' + v + ' mil'; } }, 320);
+    var texto = g.svg.match(new RegExp('<text x="([\\d.]+)" y="([\\d.]+)" class="" text-anchor="middle">R\\$ ' + valores[0] + ' mil<'));
+    return { comeco: Number(texto[1]) - t.larguraDoTexto('R$ ' + valores[0] + ' mil') / 2, y: Number(texto[2]), ponto: g.pontos[0][0], esquerda: g.esquerda };
+  };
+  var sobe = desenhar([34, 53, 47, 53, 55, 62, 58, 51, 65, 42, 50, 46]);
+  var desce = desenhar([65, 53, 47, 53, 55, 62, 58, 51, 60, 42, 50, 46]);
+  assert.ok(sobe.comeco >= sobe.esquerda - 0.1 && desce.comeco >= desce.esquerda - 0.1);
+  assert.ok(sobe.y > sobe.ponto);
+  assert.ok(desce.y < desce.ponto);
+});
