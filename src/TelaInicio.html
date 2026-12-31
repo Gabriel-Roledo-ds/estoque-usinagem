@@ -130,7 +130,7 @@ function cartaoSemNumeros(titulo, dados, vazio, textoVazio) {
 
 function quadroDoAno(dados) {
   if (!dados || dados.falhou) return quadro('Baixas do ano atual', dados ? '—' : '...', dados ? 'não carregou' : 'carregando');
-  return quadroEmReais('Baixas do ano atual', dados.total.valor, [['Quebra + desgaste', dinheiroInteiro(dados.quebra_desgaste.valor)]], '',
+  return quadroEmReais('Baixas do ano atual', dados.total.valor, [['Quebra + extravio', dinheiroInteiro(dados.perdas.valor)]], '',
     function () { abrirRelatorioDesde(dados.ano + '-01-01'); });
 }
 

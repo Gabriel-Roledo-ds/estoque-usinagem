@@ -14,7 +14,7 @@ function anoCom(quantidades) {
   var meses = [];
   for (var i = 1; i <= 12; i++) meses.push({ mes: '2026-' + (i < 10 ? '0' : '') + i, baixas: 0, desgaste: 0, quebra: 0, extravio: 0, consumo: 0 });
   motivos.forEach(function (m) { meses[11][m] = quantidades[m] || 0; });
-  return { ano: 2026, total: { quantidade: total, valor: total * 10.5 }, quebra_desgaste: { quantidade: 0, valor: 1234.5 },
+  return { ano: 2026, total: { quantidade: total, valor: total * 10.5 }, perdas: { quantidade: 0, valor: 1234.5 },
     por_motivo: motivos.map(function (m) { return { motivo: m, quantidade: quantidades[m] || 0, valor: 0 }; }), meses: meses };
 }
 
@@ -53,7 +53,7 @@ test('faixa: seis números, na ordem do desenho, com R$ sem centavos e o valor e
   assert.deepStrictEqual(t.quadros(), [
     'Estoque total R$ 301 Em estoque R$ 181 Em uso R$ 121',
     'Baixas do mês R$ 50 −50% vs. mês passado',
-    'Baixas do ano atual R$ 32 Quebra + desgaste R$ 1.235',
+    'Baixas do ano atual R$ 32 Quebra + extravio R$ 1.235',
     'Abaixo do mínimo 1 de 3 itens',
     'Perto do mínimo 1 de 3 itens',
     'Pedidos em aberto Pedidos off sistema de pedidos desligado'

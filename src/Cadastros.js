@@ -75,10 +75,13 @@ function painelDoAno(token, refazer) {
   return painel;
 }
 
-/** Muda a cada registro novo (número e hora do último), a cada dia e com "incluir_simulado": aí a conta é refeita. */
+/**
+ * Muda a cada registro novo (número e hora do último), a cada dia e com "incluir_simulado": aí a conta é refeita.
+ * Ao mudar os campos da resposta, mude também o nome "painel_do_ano": a guardada pode estar no formato antigo.
+ */
 function chaveDoPainelDoAno_(config, hoje) {
   var ultimo = ultimoMovimento_();
-  return ['painel_ano', ultimo ? ultimo.id + '-' + new Date(ultimo.data_hora).getTime() : 0, diaDe_(hoje),
+  return ['painel_do_ano', ultimo ? ultimo.id + '-' + new Date(ultimo.data_hora).getTime() : 0, diaDe_(hoje),
     origensDeRelatorio_(config).length].join('_');
 }
 

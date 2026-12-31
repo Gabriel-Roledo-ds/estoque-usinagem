@@ -1,36 +1,35 @@
 # Estoque Usinagem
 
-Aplicativo web para controlar o estoque de ferramentas e insumos de um setor de usinagem: pastilhas, brocas, fresas, machos, óleos. Ele roda dentro de uma conta do Google e guarda os dados numa planilha, então não precisa de servidor, de instalação nem de mensalidade.
+### Onde está cada ferramenta, por que ela acabou e quanto comprar.
 
-![Tela inicial, com o valor do estoque total, as baixas do mês e do ano e os itens abaixo do mínimo](docs/imagens/inicio.png)
+![O app aberto no computador e no celular, com o valor do estoque total, as baixas do mês e do ano e os itens abaixo do mínimo](docs/imagens/capa.png)
 
-*Todas as imagens usam dados fictícios.*
+A broca não está na prateleira. Está em alguma máquina? Quebrou? Sumiu? Numa planilha que só guarda totais, ninguém sabe responder, e o pedido de compra vira um palpite.
 
-## O problema
-É comum controlar essas ferramentas numa planilha que só guarda totais: quanto havia, quanto sobrou. Com ela, três perguntas ficam sem resposta:
+O **Estoque Usinagem** registra o caminho de cada ferramenta, da chegada à baixa, e transforma isso em respostas. Ele roda de graça numa conta Google, no computador e no celular, sem servidor e sem instalação.
 
-- Em que máquina está a ferramenta que não está no almoxarifado?
-- Por que ela acabou: desgaste, quebra ou sumiço?
-- Quanto comprar, e como justificar esse número?
+**[Monte o seu](docs/como-reproduzir.md)** · **[Veja como usar](docs/manual.md)** · **[Entenda como funciona](docs/como-funciona.md)**
 
-O app registra cada movimento com data, máquina, motivo e valor. Com isso, ele mostra onde cada ferramenta está, avisa o que vai faltar e gera relatórios que explicam o consumo.
+## O que ele responde
 
-## O que ele faz
+### O que precisa de atenção hoje?
+A tela inicial mostra os itens que vão acabar primeiro, em quantos dias, e se o desgaste, a quebra ou o extravio estão aumentando.
 
-**Mostra quanto há de cada item, onde está e quantos dias ainda deve durar.**
+![Parte de baixo da tela inicial: itens que acabam primeiro, com os dias que restam, e a tendência de cada motivo de baixa](docs/imagens/inicio.png)
+
+### Quanto tenho, onde está e até quando dura?
+O estoque separa o que está no almoxarifado do que está em cada máquina, avisa o que está abaixo do mínimo e estima quantos dias cada item ainda dura.
 
 ![Tela de estoque, com a quantidade no almoxarifado e em uso, o mínimo e a duração prevista de cada item](docs/imagens/estoque.png)
 
-**Explica o consumo.** Os relatórios separam as baixas por motivo, máquina, item e mês. Ao clicar num número ou num gráfico, você vê os registros que foram somados ali. Todo relatório pode ser salvo em PDF.
+### Para onde foi o dinheiro?
+Os relatórios separam as baixas por motivo, máquina, item e mês, e mostram quanto se perdeu com quebra e extravio. Ao clicar num número ou num gráfico, você vê os registros que foram somados ali. Todo relatório pode ser salvo em PDF.
 
 ![Relatório de ferramentas, com o valor das baixas por motivo e a evolução de cada mês](docs/imagens/relatorio.png)
 
-**Funciona também no celular**, pelo mesmo link.
+*Todas as imagens usam dados fictícios.*
 
-<img src="docs/imagens/celular.png" alt="Tela inicial no celular" width="280">
-
-E ainda:
-
+## O que mais ele faz
 - **Registros do dia a dia:** entrada, envio para uma máquina, transferência, baixa e ajuste de contagem. Um registro errado é anulado, e nunca apagado.
 - **Pedidos de compra:** lista de compras com a quantidade sugerida e a explicação da conta, aprovação e entregas em partes.
 - **Histórico:** quem fez o quê, dia a dia.

@@ -32,8 +32,8 @@ function conferirComRelatorio(app, tk) {
     assert.ok(perto(l.valor, igual.valor), l.motivo);
     assert.strictEqual(l.pct, igual.pct, l.motivo);
   });
-  assert.ok(perto(p.quebra_desgaste.valor, doMotivo(p.por_motivo, 'quebra').valor + doMotivo(p.por_motivo, 'desgaste').valor));
-  assert.strictEqual(p.quebra_desgaste.quantidade, doMotivo(p.por_motivo, 'quebra').quantidade + doMotivo(p.por_motivo, 'desgaste').quantidade);
+  // O quadro do Início mostra as mesmas perdas do relatório.
+  assert.deepStrictEqual(p.perdas, { quantidade: r.perdas.quantidade, valor: r.perdas.valor });
   assert.deepStrictEqual(p.meses, r.meses); // em dezembro, os 12 meses são o próprio ano
   // Perdas e custo por desgaste do relatório.
   assert.ok(perto(r.perdas.valor, doMotivo(p.por_motivo, 'quebra').valor + doMotivo(p.por_motivo, 'extravio').valor));
@@ -78,7 +78,7 @@ test('preço que mudou no meio do ano: cada baixa vale o preço do seu dia', fun
   s.baixa(1, s.M1, { motivo: 'desgaste' });            // 1 x 15,00
   var p = s.app.painelDoAno(s.token);
   assert.deepStrictEqual(copia(p.total), { quantidade: 4, valor: 50 });
-  assert.deepStrictEqual(copia(p.quebra_desgaste), { quantidade: 3, valor: 35 });
+  assert.deepStrictEqual(copia(p.perdas), { quantidade: 3, valor: 35 });
   var r = s.app.gerarRelatorioFerramentas(s.token, { inicio: '2026-01-01', fim: '2026-12-31' });
   assert.deepStrictEqual(copia(r.perdas), { quantidade: 3, valor: 35, pct: 70 });
   assert.strictEqual(r.categoria_maior_perda.valor, 35);
