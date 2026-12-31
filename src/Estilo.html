@@ -197,6 +197,9 @@
   .grafico .grade { stroke: var(--borda); stroke-width: 1; }
   .grafico polyline, .grafico polygon, .grafico circle { pointer-events: none; }
   .grafico .faixa { fill: transparent; }
+  /* Comparar anos: o normal do ano. Sem "pointer-events", a faixa invisível do mês continua recebendo o mouse. */
+  .grafico .normal { fill: rgba(47, 109, 181, .13); pointer-events: none; }
+  .grafico .media { stroke: var(--cinza); stroke-width: 1.5; stroke-dasharray: 6 5; pointer-events: none; }
   .grafico .faixa:hover { fill: rgba(47, 109, 181, .07); }
   .grafico .fatia { stroke: #fff; stroke-width: 3; }
   .grafico .fatia:hover, .grafico .pedaco:hover { opacity: .85; }

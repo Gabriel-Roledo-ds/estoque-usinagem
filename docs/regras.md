@@ -147,7 +147,7 @@ Os três relatórios somam baixas. A exceção é a tabela de ajustes de contage
 |---|---|---|
 | **Ferramentas e insumos** | Período, categoria e item | Valor por motivo, evolução mensal, gasto por máquina e tabelas por mês, máquina, item e turno |
 | **Máquinas** | Período, setor e máquina | Baixas de cada máquina por motivo, por categoria e por turno |
-| **Comparar anos** | Dois anos, unidades ou R$, categoria e item | Cada mês dos dois anos lado a lado, a diferença e o que mudou por motivo e por categoria |
+| **Comparar anos** | Dois anos, unidades ou R$, categoria e item | Cada mês dos dois anos lado a lado, a diferença, a média de cada ano, os meses fora do comum e o que mudou por motivo e por categoria |
 
 - **Perdas** = quebra + extravio.
 - **Custo por desgaste** = R$ das baixas por desgaste.
@@ -155,6 +155,7 @@ Os três relatórios somam baixas. A exceção é a tabela de ajustes de contage
 - **Mês incompleto** é o mês atual ou um mês cortado pelo período. Aparece com um asterisco.
 - **Média por mês** = baixas ÷ meses do período. Um mês incompleto conta pela parte dos dias: 15 de 30 dias valem meio mês.
 - **Comparar anos** usa o mesmo período nos dois anos. Se hoje é 10 de março, compara de 1º de janeiro a 10 de março de cada um.
+- **Mês fora do comum** = longe da média do próprio ano. O normal vai de 2 desvios padrão abaixo da média (nunca menos que zero) até 2 acima. Só contam os meses completos; com menos de 6, o app não aponta nenhum.
 - **Ajustes de contagem:** muitos ajustes para menos indicam baixas que não foram registradas.
 
 ## Histórico

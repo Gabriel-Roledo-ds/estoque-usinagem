@@ -97,6 +97,7 @@ Uma entrega registrada por engano pode ser desfeita em **Entregas**.
 | **Comparar anos** | Se o consumo aumentou ou diminuiu de um ano para o outro |
 
 - **Perdas** é a soma de quebra e extravio, ou seja, o que não foi desgaste nem consumo normal.
+- Em **Comparar anos**, o quadro **Meses fora do comum** aponta os meses longe da média do próprio ano. Nos dois gráficos menores, a linha tracejada é a média e a faixa azul é o que é normal em um mês. Fora do comum não quer dizer ruim: clique no mês para ver o que houve.
 - Um asterisco no mês indica que ele está incompleto, como o mês atual.
 - Os valores grandes aparecem sem centavos. Passe o mouse para ver o valor exato.
 - Clique numa barra, num ponto ou numa linha para ver os registros somados ali. Clique num registro para ver todos os detalhes.

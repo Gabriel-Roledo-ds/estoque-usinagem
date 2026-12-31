@@ -65,6 +65,9 @@ O desgaste é o fim esperado de uma ferramenta. Quebra e extravio são o que dá
 ### Meses incompletos são marcados
 O mês atual, ou um mês cortado pelo período escolhido, pareceria uma queda no gráfico. Ele aparece com um asterisco e, na média mensal, conta só pela parte dos dias que entrou.
 
+### O mês fora do comum depende do próprio ano
+Uma porcentagem fixa não serve: 25% de diferença é rotina numa categoria que varia muito e é um susto numa que quase não varia. Por isso, o app mede o quanto os meses daquele ano costumam variar e aponta só os que passam de 2 desvios padrão, como numa carta de controle. Mês apontado não quer dizer mês ruim: um valor baixo pode ser economia ou uma baixa que ninguém registrou.
+
 ## O acesso
 
 ### Código por e-mail, sem senha

@@ -683,7 +683,8 @@ function mostrarAnos(area, r, f) {
     quadroDoPeriodo('Mesmo período de ' + r.comparado, ac.b, function () { abrirAcumulado(r.comparado, ac.ate_comparado); }),
     // Número vermelho quando as baixas sobem e verde quando caem, como o selo do Início.
     quadro('Variação', porcento(ac.variacao), ac.variacao === null ? 'sem baixas para comparar' : (ac.diferenca > 0 ? 'a mais' : 'a menos') + ' que em ' + r.comparado,
-      ac.variacao === null || !ac.diferenca ? '' : (ac.diferenca > 0 ? 'vermelho' : 'verde'))
+      ac.variacao === null || !ac.diferenca ? '' : (ac.diferenca > 0 ? 'vermelho' : 'verde')),
+    quadroDaMedia(r), quadroForaDoComum(r)
   ]));
 
   var cartao = el('section', { class: 'cartao' }, el('h3', {}, 'Baixas por mês' + (emReais ? ' (R$)' : '')));
@@ -702,13 +703,16 @@ function mostrarAnos(area, r, f) {
     cartao.appendChild(el('p', { class: 'secundario' }, '* mês incompleto: ' + NOMES_MES_CURTO[Number(parcial.mes) - 1] + '/' + String(r.ano).slice(2) +
       ' (01/' + parcial.mes + ' a ' + dataBR(ac.ate).slice(0, 5) + '); o de ' + r.comparado + ' conta o mês inteiro.'));
   }
-  cartao.appendChild(tabelaSimples(['Mês', String(r.ano), String(r.comparado), 'Diferença', '%'], r.meses.map(function (l) {
+  area.appendChild(cartao);
+  area.appendChild(graficosDeCadaAno(r, abrirMes));
+  var tabela = el('section', { class: 'cartao' }, el('h3', {}, 'Diferença de cada mês'));
+  tabela.appendChild(tabelaSimples(['Mês', String(r.ano), String(r.comparado), 'Diferença', '%'], r.meses.map(function (l) {
     return [NOMES_MES[Number(l.mes) - 1] + (l.parcial ? '*' : ''), valor(l.a), valor(l.b), l.diferenca === null ? '—' : (l.diferenca > 0 ? '+' : l.diferenca < 0 ? '−' : '') + valor(Math.abs(l.diferenca)), porcento(l.variacao)];
   }), function (i) {
     var l = r.meses[i];
     abrirMes(l.a === null ? r.comparado : r.ano, l.mes);
   }, [1, 2, 3]));
-  area.appendChild(cartao);
+  area.appendChild(tabela);
   // O que mudou: mesmo período dos quadros, então as linhas somam o que está neles.
   var oQueMudou = function (tituloDaTabela, coluna, linhas, nome, filtroDaLinha) {
     return cartaoTabela(tituloDaTabela, [coluna, String(r.ano), String(r.comparado), '%'], linhas.map(function (l) {
@@ -727,8 +731,88 @@ function mostrarAnos(area, r, f) {
   ]));
   area.appendChild(comoLer([
     'Variação % = (ano − ano comparado) ÷ ano comparado. Sem % quando o ano comparado não teve baixa.',
-    'Os quadros e as tabelas por motivo e por categoria comparam o mesmo período nos dois anos. O gráfico e a tabela de meses mostram os meses inteiros; o mês de hoje ainda está em andamento.'
+    'Os quadros e as tabelas por motivo e por categoria comparam o mesmo período nos dois anos. O gráfico e a tabela de meses mostram os meses inteiros; o mês de hoje ainda está em andamento.',
+    'Média e mediana = só dos meses completos. Se as duas ficam longe uma da outra, algum mês puxou a média.',
+    'Mês fora do comum = longe da média do próprio ano mais do que os meses dele costumam variar (média ± 2 desvios padrão). Não quer dizer ruim: abaixo do normal pode ser economia ou baixa que ninguém registrou.'
   ]));
+}
+
+/* ---------- Média e meses fora do comum ---------- */
+
+function valorDaMedida(r, v) { return v === null ? '—' : (r.medida === 'reais' ? dinheiroInteiro(v) : numeroBR(v)); }
+
+function quadroDaMedia(r) {
+  var a = r.resumo.a, b = r.resumo.b;
+  return quadro('Média por mês de ' + r.ano, valorDaMedida(r, a.media), a.media === null ? 'nenhum mês completo ainda' :
+    [['Mediana', valorDaMedida(r, a.mediana)], ['Média de ' + r.comparado, valorDaMedida(r, b.media)]], '', null,
+    { dica: 'Só os meses completos entram na conta: ' + a.meses_completos + ' em ' + r.ano + ' e ' + b.meses_completos + ' em ' + r.comparado + '.' });
+}
+
+/** Por que o ano não tem faixa do normal; '' se tem. */
+function semNormal(resumo) {
+  if (resumo.maximo !== null) return '';
+  if (!resumo.meses_completos) return 'nenhum mês completo';
+  return resumo.media ? 'menos de 6 meses completos' : 'sem baixas';
+}
+
+function quadroForaDoComum(r) {
+  var anos = [{ ano: r.ano, resumo: r.resumo.a }, { ano: r.comparado, resumo: r.resumo.b }];
+  var legendas = [], total = 0, comNormal = 0;
+  anos.forEach(function (x) {
+    if (semNormal(x.resumo)) { legendas.push(x.ano + ': ' + semNormal(x.resumo)); return; }
+    comNormal++;
+    total += x.resumo.fora.length;
+    x.resumo.fora.forEach(function (m) { legendas.push([NOMES_MES_CURTO[Number(m.mes) - 1] + '/' + String(x.ano).slice(2), m.lado]); });
+  });
+  if (comNormal === 2 && !total) legendas = ['todos perto da média do ano'];
+  return quadro('Meses fora do comum', !comNormal ? '—' : (total ? numeroBR(total) : 'Nenhum'), legendas, total ? 'amarelo' : '');
+}
+
+/** Um gráfico por ano, na mesma escala, com a média e a faixa do normal. */
+function graficosDeCadaAno(r, abrirMes) {
+  var maior = 0;
+  [r.resumo.a, r.resumo.b].forEach(function (resumo) {
+    maior = Math.max(maior, resumo.maximo || 0);
+    resumo.meses.forEach(function (m) { maior = Math.max(maior, m.valor || 0); });
+  });
+  return ladoALado([
+    graficoDoAno(r, r.ano, r.resumo.a, COR_MES_ATUAL, maior, abrirMes),
+    graficoDoAno(r, r.comparado, r.resumo.b, '#64748b', maior, abrirMes)
+  ]);
+}
+
+/** "37 a 65". Em unidades, só os inteiros dentro da faixa: ninguém dá baixa em 36,6 peças. */
+function limitesDoNormal(r, resumo) {
+  // \u00a0 é um espaço que não quebra a linha: mantém o "R$" junto do número no celular.
+  var reais = function (v) { return dinheiroInteiro(v).replace(/ /g, '\u00a0'); };
+  if (r.medida === 'reais') return reais(resumo.minimo) + ' a ' + reais(resumo.maximo);
+  return numeroBR(Math.ceil(resumo.minimo)) + ' a ' + numeroBR(Math.floor(resumo.maximo));
+}
+
+/** As linhas que explicam o desenho: o que é a linha tracejada e o que é a faixa azul. */
+function legendaDoAno(r, resumo) {
+  if (!resumo.meses_completos) return ['Ainda não há mês completo neste ano.'];
+  if (!resumo.media) return ['Não há baixas nos meses completos deste ano.'];
+  return ['Linha tracejada: média do ano (' + valorDaMedida(r, resumo.media) + ')',
+    semNormal(resumo) ? 'Ainda não dá para dizer o que é normal: são menos de 6 meses completos.' :
+      'Faixa azul: o que é normal em um mês (' + limitesDoNormal(r, resumo) + ')'];
+}
+
+function graficoDoAno(r, ano, resumo, cor, maior, abrirMes) {
+  var legenda = legendaDoAno(r, resumo);
+  var grafico = el('div', { class: 'grafico' });
+  var destacados = {};
+  resumo.fora.forEach(function (m) { destacados[Number(m.mes) - 1] = true; });
+  desenharGrafico(grafico, 'linha', [['Mês', String(ano)]].concat(resumo.meses.map(function (m, i) {
+    return [NOMES_MES_CURTO[i] + (m.valor !== null && !m.completo ? '*' : ''), m.valor];
+  })), [cor], false, {
+    altura: 230, larguraDoRotulo: 32, maiorDoEixo: maior, normal: resumo, destacados: destacados, numeros: true, series: { 0: { pontos: true } },
+    formatarNumero: r.medida === 'reais' ? numeroCurtoEmReais : null, formatarDica: r.medida === 'reais' ? dinheiro : numeroBR,
+    descricao: 'Baixas de cada mês de ' + ano + '. ' + legenda.join('. '),
+    aoClicar: function (i) { abrirMes(ano, resumo.meses[i].mes); }
+  });
+  return el('section', { class: 'cartao' }, [el('h3', {}, ano + ', mês a mês'),
+    el('div', { class: 'secundario' }, legenda.map(function (linha) { return el('div', {}, linha); })), grafico]);
 }
 
 /** Número curto em cima do ponto, em R$: "R$ 8,9 mil" ou "R$ 950". */
