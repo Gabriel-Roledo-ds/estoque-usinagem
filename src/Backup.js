@@ -6,7 +6,7 @@
  * Para restaurar: execute restaurarUltimoBackup no editor (ver docs/manual.md).
  */
 
-var NOME_PASTA_BACKUP = 'Estoque Usinagem - backups';
+var NOME_PASTA_BACKUP = 'Usimetria - backups';
 var MANTER_BACKUPS = 30;
 
 var INTERVALO_MINIMO_BACKUP_MS = 6 * 60 * 60 * 1000;

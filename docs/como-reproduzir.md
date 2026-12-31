@@ -24,14 +24,14 @@ O `clasp` é o programa do Google que envia o código pelo terminal.
    ```
 3. Crie a planilha e o projeto ligado a ela:
    ```
-   npx @google/clasp create --type sheets --title "Estoque Usinagem" --rootDir src
+   npx @google/clasp create --type sheets --title "Usimetria" --rootDir src
    ```
 4. **Não pule este passo.** O comando anterior troca o arquivo `src/appsscript.json` por um vazio. Traga o original de volta com `git restore src/appsscript.json` ou, se baixou o ZIP, copiando o arquivo de novo. Se apareceu um arquivo `src/Código.js`, apague.
 5. Envie o código:
    ```
    npx @google/clasp push -f
    ```
-6. No Google Drive, abra a planilha "Estoque Usinagem" e vá em **Extensões > Apps Script**.
+6. No Google Drive, abra a planilha "Usimetria" e vá em **Extensões > Apps Script**.
 
 O arquivo `.clasp.json`, criado no passo 3, guarda o ID do seu projeto. O Git já o ignora: não o publique.
 
@@ -80,7 +80,7 @@ No editor do Apps Script, execute uma vez cada função:
 
 | Função | O que passa a acontecer |
 |---|---|
-| `instalarBackupDiario` | Cópia da planilha toda madrugada, na pasta "Estoque Usinagem - backups" do Drive (ficam as 30 últimas). A primeira é feita na hora |
+| `instalarBackupDiario` | Cópia da planilha toda madrugada, na pasta "Usimetria - backups" do Drive (ficam as 30 últimas). A primeira é feita na hora |
 | `instalarFechamentoMensal` | Todo dia 1º, o retrato do mês anterior na aba `fechamentos` e uma cópia permanente no Drive |
 
 ## 7. Conferir se está tudo certo
@@ -101,7 +101,7 @@ Faça estes testes antes de chamar outras pessoas. Se algum falhar, veja [Se der
 
 **Cópias de segurança**
 - [ ] No editor, em **Acionadores**, aparecem as duas tarefas automáticas.
-- [ ] No Drive, a pasta "Estoque Usinagem - backups" já tem uma cópia.
+- [ ] No Drive, a pasta "Usimetria - backups" já tem uma cópia.
 
 Tudo certo? O uso do dia a dia está no [Manual](manual.md).
 
@@ -120,7 +120,7 @@ Sem o passo 2, o link continua mostrando a versão anterior. Para testar antes d
 | Setores das máquinas | `SETORES`, em `src/Dados.js` |
 | Categorias criadas na montagem | `CATEGORIAS_INICIAIS`, em `src/Dados.js` (antes do passo 2) |
 | Cores | Lista no começo de `src/Estilo.html` |
-| Nome do app | Busque "Estoque Usinagem" em `src/` e troque em todos os lugares, antes do passo 2: ele também dá nome às pastas do Drive |
+| Nome do app | Busque "Usimetria" em `src/` e troque em todos os lugares, antes do passo 2: ele também dá nome às pastas do Drive |
 
 Mudou o código? Rode `npm test` antes de enviar (precisa só do Node.js). Os testes dizem se alguma regra quebrou.
 

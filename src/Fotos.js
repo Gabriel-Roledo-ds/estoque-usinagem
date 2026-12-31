@@ -4,7 +4,7 @@
  * A tela reduz a foto antes de enviar (cerca de 600 px), para ficar leve no celular.
  */
 
-var NOME_PASTA_FOTOS = 'Estoque Usinagem - fotos';
+var NOME_PASTA_FOTOS = 'Usimetria - fotos';
 var TAMANHO_MAXIMO_FOTO = 2 * 1024 * 1024; // 2 MB depois de reduzida
 
 /**

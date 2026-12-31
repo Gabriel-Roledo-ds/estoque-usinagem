@@ -1,4 +1,4 @@
-# Estoque Usinagem
+# Usimetria
 
 ### Onde está cada ferramenta, por que ela acabou e quanto comprar.
 
@@ -6,7 +6,7 @@
 
 A broca não está na prateleira. Está em alguma máquina? Quebrou? Sumiu? Numa planilha que só guarda totais, ninguém sabe responder, e o pedido de compra vira um palpite.
 
-O **Estoque Usinagem** registra o caminho de cada ferramenta, da chegada à baixa, e transforma isso em respostas. Ele roda de graça numa conta Google, no computador e no celular, sem servidor e sem instalação.
+O **Usimetria** faz a gestão das ferramentas de usinagem, do estoque à análise do consumo. Ele registra o caminho de cada ferramenta, da chegada à baixa, e transforma isso em respostas. Roda de graça numa conta Google, no computador e no celular, sem servidor e sem instalação.
 
 **[Monte o seu](docs/como-reproduzir.md)** · **[Veja como usar](docs/manual.md)** · **[Entenda como funciona](docs/como-funciona.md)**
 
@@ -54,11 +54,11 @@ O código do app está em [`src/`](src), os testes em [`tests/`](tests) e uma ba
 ## Próximas atualizações
 Duas mudanças estão previstas e **ainda não foram feitas**:
 
-- **A base de dados fictícia vai sair do código do app.** Hoje o app traz um gerador de dados de exemplo, e isso pode confundir quem só quer usar o controle de estoque.
+- **A base de dados fictícia vai sair do código do app.** Hoje o app traz um gerador de dados de exemplo, e isso pode confundir quem só quer usar o app.
 - **Pedidos vai ficar sempre ligado.** Hoje essa parte começa desligada e precisa ser ligada em **Cadastros > Configurações**.
 
 ## Encontrou um erro?
-Conte em [Issues](https://github.com/Gabriel-Roledo-ds/estoque-usinagem/issues): o que você fez, o que esperava e o que aconteceu. Não inclua e-mails, links do seu app nem dados da sua empresa.
+Conte em [Issues](https://github.com/Gabriel-Roledo-ds/usimetria/issues): o que você fez, o que esperava e o que aconteceu. Não inclua e-mails, links do seu app nem dados da sua empresa.
 
 ## Licença
 [MIT](LICENSE). Você pode usar, copiar e adaptar o projeto, inclusive numa empresa, desde que mantenha o aviso de autoria. Ele é oferecido sem garantia.

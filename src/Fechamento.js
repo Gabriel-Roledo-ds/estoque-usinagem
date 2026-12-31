@@ -2,13 +2,13 @@
  * Fechamento.js
  * Fotografia mensal: todo dia 1º, fecha o mês anterior.
  * - grava uma linha por item ativo na aba "fechamentos" (saldos do fim do mês, valor, baixas por motivo, ajustes);
- * - guarda uma cópia da planilha na pasta "Estoque Usinagem - fechamentos", que nunca é apagada.
+ * - guarda uma cópia da planilha na pasta "Usimetria - fechamentos", que nunca é apagada.
  *
  * Uma vez, no editor: execute instalarFechamentoMensal (cria o gatilho do dia 1º, por volta das 4h).
  * Para fechar o mês anterior na hora (teste): execute fazerFechamentoMensal no editor.
  */
 
-var NOME_PASTA_FECHAMENTOS = 'Estoque Usinagem - fechamentos';
+var NOME_PASTA_FECHAMENTOS = 'Usimetria - fechamentos';
 
 /**
  * Exceção à regra da sessão: roda pelo gatilho e não devolve dados.

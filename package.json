@@ -1,5 +1,5 @@
 {
-  "name": "estoque-usinagem",
+  "name": "usimetria",
   "private": true,
   "license": "MIT",
   "description": "Controle de estoque de ferramentas de usinagem em Google Apps Script. O Node.js só é usado para rodar os testes.",

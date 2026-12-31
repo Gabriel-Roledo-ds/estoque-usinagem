@@ -189,7 +189,7 @@ Mostra tudo o que foi feito, separado por dia, com quem fez e quando: registros 
 | Quando | Toda madrugada, por volta das 3h | Dia 1º, por volta das 4h |
 | O que guarda | Uma cópia da planilha | Uma linha por item ativo na aba `fechamentos` e uma cópia da planilha |
 | Por quanto tempo | As 30 últimas cópias | Para sempre |
-| Pasta no Drive | Estoque Usinagem - backups | Estoque Usinagem - fechamentos |
+| Pasta no Drive | Usimetria - backups | Usimetria - fechamentos |
 | Função que liga | `instalarBackupDiario` | `instalarFechamentoMensal` |
 
 A função `restaurarUltimoBackup` guarda primeiro uma cópia do estado atual e depois traz de volta os dados do backup mais recente.

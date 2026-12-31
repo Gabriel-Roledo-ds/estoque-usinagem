@@ -237,7 +237,7 @@ function cabecalhoDeImpressao(nomeRelatorio, periodo, filtros) {
   var dois = function (n) { return (n < 10 ? '0' : '') + n; };
   var gerado = dois(agora.getDate()) + '/' + dois(agora.getMonth() + 1) + '/' + agora.getFullYear() + ' ' + dois(agora.getHours()) + ':' + dois(agora.getMinutes());
   return el('div', { class: 'ao-imprimir cabecalho-impressao' }, [
-    el('div', { class: 'marca-impressao' }, 'Estoque Usinagem · ' + nomeRelatorio),
+    el('div', { class: 'marca-impressao' }, 'Usimetria · ' + nomeRelatorio),
     el('div', {}, 'Período: ' + periodo + ' · Filtros: ' + filtros),
     el('div', {}, 'Gerado em ' + gerado + ' por ' + ((App.dados && App.dados.usuario && App.dados.usuario.nome) || ''))
   ]);

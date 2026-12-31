@@ -32,7 +32,7 @@ function pedirCodigo(email) {
       MailApp.sendEmail({
         to: chave,
         subject: 'Seu código de acesso: ' + codigo,
-        body: 'Olá, ' + usuario.nome + '.\n\nSeu código de acesso ao Estoque Usinagem é ' + codigo +
+        body: 'Olá, ' + usuario.nome + '.\n\nSeu código de acesso ao Usimetria é ' + codigo +
           '.\nEle vale por 10 minutos e só pode ser usado uma vez.\n\n' +
           'Se não foi você que pediu, ignore este e-mail.'
       });
@@ -152,8 +152,8 @@ function avisarAcesso_(usuario) {
   try {
     MailApp.sendEmail({
       to: usuario.email,
-      subject: 'Você recebeu acesso ao Estoque Usinagem',
-      body: 'Olá, ' + usuario.nome + '.\n\nVocê já pode usar o Estoque Usinagem:\n' + ScriptApp.getService().getUrl() +
+      subject: 'Você recebeu acesso ao Usimetria',
+      body: 'Olá, ' + usuario.nome + '.\n\nVocê já pode usar o Usimetria:\n' + ScriptApp.getService().getUrl() +
         '\n\nEntre com este e-mail. O app manda um código de 8 dígitos para cá, e o acesso vale por 30 dias em cada aparelho.'
     });
     return 'A pessoa recebeu um e-mail com o link do app.';
