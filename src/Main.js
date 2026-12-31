@@ -6,7 +6,7 @@
 function doGet() {
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
-    .setTitle('Estoque Usinagem')
+    .setTitle('Usimetria')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

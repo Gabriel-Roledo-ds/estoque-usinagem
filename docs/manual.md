@@ -140,7 +140,7 @@ Estas tarefas são feitas fora do app, na conta Google de quem o montou.
 1. Abra a planilha e vá em **Extensões > Apps Script**.
 2. Escolha a função `restaurarUltimoBackup` e clique em **Executar**.
 
-O app guarda uma cópia do estado atual e traz de volta os dados do backup mais recente. Ele mantém os 30 últimos na pasta **Estoque Usinagem - backups**, no Google Drive.
+O app guarda uma cópia do estado atual e traz de volta os dados do backup mais recente. Ele mantém os 30 últimos na pasta **Usimetria - backups**, no Google Drive.
 
 **Execute uma vez só.** A cópia do estado atual passa a ser o backup mais recente, então executar de novo desfaz a restauração.
 
@@ -154,6 +154,6 @@ O app guarda uma cópia do estado atual e traz de volta os dados do backup mais 
 
 **Se a própria planilha foi apagada**, recupere-a na lixeira do Google Drive, onde ela fica por 30 dias. O código do app volta junto.
 
-**Consultar um mês fechado.** Todo dia 1º, o app grava na aba `fechamentos` da planilha como cada item terminou o mês anterior. Ele também guarda uma cópia da planilha inteira na pasta **Estoque Usinagem - fechamentos**. Não edite essa aba: use uma cópia para montar as suas análises.
+**Consultar um mês fechado.** Todo dia 1º, o app grava na aba `fechamentos` da planilha como cada item terminou o mês anterior. Ele também guarda uma cópia da planilha inteira na pasta **Usimetria - fechamentos**. Não edite essa aba: use uma cópia para montar as suas análises.
 
 As duas tarefas só acontecem se foram ligadas durante a [montagem](como-reproduzir.md#6-ligar-as-tarefas-automáticas).

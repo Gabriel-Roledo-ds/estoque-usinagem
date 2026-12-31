@@ -18,7 +18,7 @@ var App = {
   painelDoAno: null // números do ano do Início: {dados, recebido_em, salvos}
 };
 
-var CHAVE_TOKEN = 'estoque_usinagem_token';
+var CHAVE_TOKEN = 'estoque_usinagem_token'; // nome antigo do app: trocar faria todos pedirem um código novo
 // Idade dos dados já carregados: até 1 minuto, são usados como estão; até 10, a tela abre na hora e
 // busca os novos em segundo plano; mais que isso, a tela espera os novos chegarem.
 var IDADE_DADOS_NOVOS_MS = 60 * 1000;
@@ -203,7 +203,7 @@ function ligarFechamentoDasListas() {
 /** Marca o item e o grupo da tela atual. Devolve o título da tela. */
 function marcarMenu(tela, parametros) {
   var chave = chaveDaTela(tela, parametros);
-  var titulo = 'Estoque Usinagem';
+  var titulo = 'Usimetria';
   var todos = document.querySelectorAll('#menu-itens .ativo');
   Array.prototype.forEach.call(todos, function (b) { b.classList.remove('ativo'); });
   Array.prototype.forEach.call(document.querySelectorAll('#menu-itens [data-chave]'), function (b) {
@@ -245,7 +245,7 @@ function mostrarTela(nome, parametros, voltando) {
   document.body.classList.toggle('sem-menu', !logado);
   abrirMenuCelular(false);
   esconderDica(); // o valor de um gráfico que estava sob o mouse (Graficos.html)
-  document.getElementById('titulo-tela').textContent = logado ? marcarMenu(nome, parametros) : 'Estoque Usinagem';
+  document.getElementById('titulo-tela').textContent = logado ? marcarMenu(nome, parametros) : 'Usimetria';
   esconderAviso();
   tela.abrir(area, parametros || {});
   window.scrollTo(0, 0);

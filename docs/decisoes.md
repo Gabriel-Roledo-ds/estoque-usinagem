@@ -2,6 +2,9 @@
 
 As escolhas que mais explicam o projeto, e o que cada uma custa. Quem for adaptar o app encontra aqui o motivo de coisas que, à primeira vista, parecem estranhas. As regras exatas estão em [Regras](regras.md).
 
+## O nome
+"Estoque" diria só quanto há de cada item. O app também mostra por que as ferramentas acabam, quanto isso custa, até quando duram e o que saiu do normal. Por isso, Usimetria: usinagem + medição.
+
 ## A base
 
 ### Google Apps Script e planilha, em vez de servidor e banco de dados
