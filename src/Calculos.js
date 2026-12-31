@@ -583,7 +583,7 @@ function calcularPainel_(movimentos, config, hoje) {
 
 /**
  * Números do ano para o Início, pelas mesmas regras dos relatórios.
- * - ano: total de 1º de janeiro até agora {quantidade, valor}; quebra_desgaste = o mesmo, só destes dois motivos;
+ * - ano: total de 1º de janeiro até agora {quantidade, valor}; perdas = o mesmo, só de quebra e extravio;
  *   por_motivo = sempre os quatro motivos, com pct = % das unidades.
  * - meses: os últimos 12 meses, contando o atual, com as unidades de cada motivo (como no relatório de Ferramentas).
  */
@@ -596,7 +596,7 @@ function calcularPainelDoAno_(movimentos, config, hoje) {
   return {
     ano: Number(mesDe_(hoje).slice(0, 4)),
     total: total,
-    quebra_desgaste: somarBaixas_(doAno.filter(function (b) { return b.motivo === 'quebra' || b.motivo === 'desgaste'; })),
+    perdas: somarBaixas_(doAno.filter(ehPerda_)),
     por_motivo: comPorcentagem_(MOTIVOS.map(function (motivo) {
       return Object.assign({ motivo: motivo }, somarBaixas_(doAno.filter(function (b) { return b.motivo === motivo; })));
     }), total.quantidade),
