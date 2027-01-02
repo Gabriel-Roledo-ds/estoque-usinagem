@@ -43,7 +43,7 @@ O arquivo `.clasp.json`, criado no passo 3, guarda o ID do seu projeto. O Git j�
 5. Para cada arquivo abaixo, clique em **+ > Script**, dê o mesmo nome (sem `.js`) e cole o conteúdo do arquivo de `src/`:
    Auth, Backup, Cadastros, Calculos, Dados, Fechamento, Fotos, Historico, Main, Movimentos, Pedidos, Relatorios, Saldos, Setup, Simulacao.
 6. Para cada arquivo abaixo, clique em **+ > HTML**, dê o mesmo nome (sem `.html`) e cole o conteúdo:
-   App, Estilo, Graficos, Index, SeletorItem, TelaCadastros, TelaEstoque, TelaHistorico, TelaInicio, TelaLogin, TelaPedidos, TelaRegistrar, TelaRelatorios.
+   App, Estilo, Graficos, Index, SeletorItem, TelaCadastros, TelaEntradas, TelaEstoque, TelaHistorico, TelaInicio, TelaLogin, TelaPedidos, TelaRegistrar, TelaRelatorios.
 7. Apague o arquivo `Código.gs`, que vem por padrão, e salve.
 
 ## 2. Montar a planilha

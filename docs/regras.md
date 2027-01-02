@@ -141,15 +141,20 @@ Com menos de 30 dias de histórico, a tela avisa que a média é pouco confiáve
 Os números do ano são refeitos a cada registro novo ou ao clicar em **Atualizar números**.
 
 ## Relatórios
-Os três relatórios somam baixas. A exceção é a tabela de ajustes de contagem, no relatório de Ferramentas. Ao clicar num gráfico ou numa linha, o app mostra os registros somados ali (até 500 por vez, do mais novo para o mais antigo).
+Os relatórios somam baixas, com três exceções: o relatório de Entradas, que também soma o que chegou; o quadro **Comprado**, em Comparar anos; e a tabela de ajustes de contagem, no relatório de Ferramentas. Ao clicar num gráfico ou numa linha, o app mostra os registros somados ali (até 500 por vez, do mais novo para o mais antigo).
 
 | Relatório | Filtros | O que mostra |
 |---|---|---|
 | **Ferramentas e insumos** | Período, categoria e item | Valor por motivo, evolução mensal, gasto por máquina e tabelas por mês, máquina, item e turno |
 | **Máquinas** | Período, setor e máquina | Baixas de cada máquina por motivo, por categoria e por turno |
-| **Comparar anos** | Dois anos, unidades ou R$, categoria e item | Cada mês dos dois anos lado a lado, a diferença, a média de cada ano, os meses fora do comum e o que mudou por motivo e por categoria |
+| **Entradas** | Período, R$ ou unidades, categoria e item | Entradas, baixas e perdas de cada mês, a perda a cada R$ 100 que entraram e a mudança de preço de cada item |
+| **Comparar anos** | Dois anos, unidades ou R$, categoria e item | Cada mês dos dois anos lado a lado, a diferença, quanto foi comprado, a média de cada ano, os meses fora do comum e o que mudou por motivo e por categoria |
 
 - **Perdas** = quebra + extravio.
+- **Entradas** = o que chegou: o registro Entrada e o Em uso com a origem Entrada direta. Ajustes de contagem, carga inicial e registros anulados ficam fora. O quadro **Comprado** usa a mesma regra.
+- **R$ das entradas** = quantidade × o preço gravado em cada entrada. Uma entrada sem preço conta nas unidades e vale R$ 0; o relatório avisa quantas são.
+- **Diferença** = entradas − baixas. Não é a variação exata do estoque, porque os ajustes ficam fora.
+- **Perda a cada R$ 100** = perdas ÷ entradas × 100, no mesmo período. Em unidades, é a perda a cada 100 peças. Sem entrada no período, aparece "—".
 - **Custo por desgaste** = R$ das baixas por desgaste.
 - **A máquina de uma baixa** é aquela em que a ferramenta era usada, e não o lugar de onde saiu.
 - **Mês incompleto** é o mês atual ou um mês cortado pelo período. Aparece com um asterisco.

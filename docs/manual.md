@@ -94,9 +94,13 @@ Uma entrega registrada por engano pode ser desfeita em **Entregas**.
 |---|---|
 | **Ferramentas e insumos** | O que foi baixado no período, por que motivo e quanto custou |
 | **Máquinas** | Quais máquinas consomem ou perdem mais |
+| **Entradas** | Quanto entrou, quanto saiu e quanto se perdeu no mesmo período |
 | **Comparar anos** | Se o consumo aumentou ou diminuiu de um ano para o outro |
 
 - **Perdas** é a soma de quebra e extravio, ou seja, o que não foi desgaste nem consumo normal.
+- Em **Entradas**, o número principal é a **perda a cada R$ 100**: quanto se perdeu com quebra e extravio para cada R$ 100 que entraram. Em **Medida**, escolha **Unidades** para ver tudo em peças. A tabela por item mostra se o gasto subiu porque entrou mais ou porque o preço subiu.
+- O relatório de Entradas conta o que foi registrado em **Entrada**, ou em **Em uso** com a origem **Entrada direta**. Uma entrega marcada só no pedido não aparece.
+- Em **Comparar anos**, o quadro **Comprado** mostra quanto entrou em cada ano. Clique nele para ver as entradas.
 - Em **Comparar anos**, o quadro **Meses fora do comum** aponta os meses longe da média do próprio ano. Nos dois gráficos menores, a linha tracejada é a média e a faixa azul é o que é normal em um mês. Fora do comum não quer dizer ruim: clique no mês para ver o que houve.
 - Um asterisco no mês indica que ele está incompleto, como o mês atual.
 - Os valores grandes aparecem sem centavos. Passe o mouse para ver o valor exato.

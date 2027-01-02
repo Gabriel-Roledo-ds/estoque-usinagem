@@ -776,6 +776,7 @@ function calcularFechamento_(movimentos, itens, config, mes) {
  * filtro (chave ausente ou '' = não filtra; null = "vazio", ex.: baixa sem turno ou máquina não identificada):
  *   inicio, fim (Date), tipo, item_id, categoria_id, local_id (de onde, para onde ou máquina de uso),
  *   usuario_id, mes ("aaaa-mm"), motivo, turno, maquina_uso_id, setor_uso (setor da máquina de uso),
+ *   grupo: 'entradas' (tudo o que chegou) ou 'perdas' (quebra + extravio), no lugar do tipo,
  *   regras_de_relatorio (true: só o que entra nos relatórios, sem estornados; tipo padrão BAIXA).
  * contexto = {categoriaDoItem: {item_id: categoria_id}, setorDoLocal: {maquina_id: setor}}
  * Cada registro volta com "estornado" (true/false) e "estorno" (o movimento que o desfez, se houver).
@@ -783,7 +784,8 @@ function calcularFechamento_(movimentos, itens, config, mes) {
 function filtrarRegistros_(movimentos, filtro, contexto, config) {
   var estornos = {};
   movimentos.forEach(function (m) { if (m.tipo === TIPOS.ESTORNO && !vazio_(m.estorno_de_id)) estornos[Number(m.estorno_de_id)] = m; });
-  var tipo = filtro.tipo || (filtro.regras_de_relatorio ? TIPOS.BAIXA : '');
+  var noGrupo = { entradas: ehChegada_, perdas: function (m) { return m.tipo === TIPOS.BAIXA && ehPerda_(m); } }[filtro.grupo];
+  var tipo = filtro.tipo || (filtro.regras_de_relatorio && !noGrupo ? TIPOS.BAIXA : '');
   var base = filtro.regras_de_relatorio ? movimentosDeRelatorio_(movimentos, config) : movimentos;
   var ini = filtro.inicio ? new Date(filtro.inicio).getTime() : -Infinity;
   var fim = filtro.fim ? new Date(filtro.fim).getTime() : Infinity;
@@ -791,6 +793,7 @@ function filtrarRegistros_(movimentos, filtro, contexto, config) {
     var t = new Date(m.data_hora).getTime();
     if (t < ini || t > fim) return false;
     if (tipo && m.tipo !== tipo) return false;
+    if (noGrupo && !noGrupo(m)) return false;
     if (!confereFiltro_(filtro, 'item_id', m.item_id)) return false;
     if (!confereFiltro_(filtro, 'categoria_id', contexto.categoriaDoItem[String(Number(m.item_id))])) return false;
     if (!confereFiltro_(filtro, 'usuario_id', m.usuario_id)) return false;
@@ -873,11 +876,16 @@ function agruparPorMotivo_(baixas, chaves) {
 
 /** Baixas válidas de relatório no período, com o mês já calculado. */
 function baixasDoPeriodo_(movimentos, filtro, config) {
+  return movimentosDoPeriodo_(movimentos, filtro, config, function (m) { return m.tipo === TIPOS.BAIXA; });
+}
+
+/** Movimentos válidos de relatório no período que passam em aceita(movimento), com o mês já calculado. */
+function movimentosDoPeriodo_(movimentos, filtro, config, aceita) {
   var ini = filtro.inicio ? new Date(filtro.inicio).getTime() : -Infinity;
   var fim = filtro.fim ? new Date(filtro.fim).getTime() : Infinity;
   return movimentosDeRelatorio_(movimentos, config).filter(function (m) {
     var t = new Date(m.data_hora).getTime();
-    return m.tipo === TIPOS.BAIXA && t >= ini && t <= fim;
+    return aceita(m) && t >= ini && t <= fim;
   }).map(function (m) {
     var c = Object.assign({}, m);
     c.mes = mesDe_(m.data_hora);
@@ -993,6 +1001,77 @@ function calcularRelatorioFerramentas_(movimentos, linhas, filtro, config, categ
   };
 }
 
+/* ---------- Entradas ---------- */
+
+/** Chegou ao setor: Entrada no estoque ou Em uso com Entrada direta. */
+function ehChegada_(m) {
+  return m.tipo === TIPOS.ENTRADA || (m.tipo === TIPOS.EM_USO && m.procedencia === PROCEDENCIAS.ENTRADA_DIRETA);
+}
+
+/**
+ * Relatório de Entradas: o que entrou, o que saiu e o que se perdeu no mesmo período.
+ * filtro e categoriaDoItem: como em calcularRelatorioFerramentas_.
+ * total e cada linha de por_item, por_categoria e meses têm os campos de cruzar_.
+ */
+function calcularRelatorioEntradas_(movimentos, filtro, config, categoriaDoItem) {
+  var lista = movimentosDoPeriodo_(movimentos, filtro, config, function (m) { return ehChegada_(m) || m.tipo === TIPOS.BAIXA; })
+    .filter(function (m) { return !filtro.itensPermitidos || filtro.itensPermitidos[String(Number(m.item_id))]; });
+  lista.forEach(function (m) { m.categoria_id = categoriaDoItem[String(Number(m.item_id))] || ''; });
+
+  var porItem = cruzarPor_(lista, 'item_id').map(function (l) {
+    return Object.assign(l, precoNoPeriodo_(lista.filter(function (m) { return Number(m.item_id) === Number(l.item_id); })));
+  });
+  var doMes = {};
+  cruzarPor_(lista, 'mes').forEach(function (l) { doMes[l.mes] = l; });
+  var meses = mesesDoGrafico_(filtro, lista).map(function (mes) { return doMes[mes] || Object.assign({ mes: mes }, cruzar_([])); });
+  marcarMesesIncompletos_(meses, filtro.inicio, filtro.fim, filtro.hoje);
+
+  return {
+    total: cruzar_(lista),
+    por_item: porItem,
+    por_categoria: cruzarPor_(lista, 'categoria_id'),
+    meses: meses,
+    unidades_sem_preco: somarBaixas_(lista.filter(function (m) { return ehChegada_(m) && !Number(m.valor_unitario); })).quantidade
+  };
+}
+
+/** Soma entradas, baixas e perdas de uma lista de movimentos: cada uma {quantidade, valor}. */
+function cruzar_(lista) {
+  var entradas = somarBaixas_(lista.filter(ehChegada_));
+  var baixas = somarBaixas_(lista.filter(function (m) { return m.tipo === TIPOS.BAIXA; }));
+  var perdas = somarBaixas_(lista.filter(function (m) { return m.tipo === TIPOS.BAIXA && ehPerda_(m); }));
+  return {
+    entradas: entradas,
+    baixas: baixas,
+    diferenca: { quantidade: entradas.quantidade - baixas.quantidade, valor: centavos_(entradas.valor - baixas.valor) },
+    perdas: perdas,
+    perda_por_100: { quantidade: porCem_(perdas.quantidade, entradas.quantidade), valor: porCem_(perdas.valor, entradas.valor) }
+  };
+}
+
+/** Quanto a parte representa a cada 100 do todo, com uma casa; null se o todo for zero (não há conta). */
+function porCem_(parte, todo) { return todo ? Math.round(parte / todo * 1000) / 10 : null; }
+
+/** Uma linha de cruzar_ para cada valor da chave ('item_id', 'categoria_id' ou 'mes'), do maior gasto em entradas para o menor. */
+function cruzarPor_(lista, chave) {
+  var grupos = {};
+  lista.forEach(function (m) { (grupos[m[chave]] = grupos[m[chave]] || []).push(m); });
+  return Object.keys(grupos).map(function (k) {
+    var linha = cruzar_(grupos[k]);
+    linha[chave] = grupos[k][0][chave];
+    return linha;
+  }).sort(function (a, b) { return b.entradas.valor - a.entradas.valor || b.perdas.valor - a.perdas.valor || b.baixas.valor - a.baixas.valor; });
+}
+
+/** Preço da primeira e da última entrada com valor, e a variação em %. Sem nenhuma, tudo null. */
+function precoNoPeriodo_(movimentosDoItem) {
+  var comPreco = movimentosDoItem.filter(function (m) { return ehChegada_(m) && Number(m.valor_unitario) > 0; })
+    .sort(function (a, b) { return new Date(a.data_hora).getTime() - new Date(b.data_hora).getTime() || Number(a.id) - Number(b.id); });
+  if (!comPreco.length) return { preco_inicial: null, preco_final: null, preco_variacao: null };
+  var inicial = Number(comPreco[0].valor_unitario), final = Number(comPreco[comPreco.length - 1].valor_unitario);
+  return { preco_inicial: inicial, preco_final: final, preco_variacao: variacao_(final, inicial) };
+}
+
 /* ---------- Comparar anos ---------- */
 
 /**
@@ -1005,14 +1084,16 @@ function calcularRelatorioFerramentas_(movimentos, linhas, filtro, config, categ
  * - acumulado: de 1º de janeiro até o corte (hoje, ou 31/12 se o ano já acabou), nos dois anos, com a variação.
  * - por_motivo e por_categoria: {motivo ou categoria_id, a, b, variacao}, no mesmo período do acumulado.
  * - resumo: {a, b}, a média e os meses fora do comum de cada ano; ver resumoDoAno_.
+ * - comprado: {a, b}, o que entrou em cada ano no mesmo período do acumulado: {quantidade, valor}.
  * categoriaDoItem = {item_id: categoria_id}
  */
 function calcularComparacaoAnos_(movimentos, filtro, config, hoje, categoriaDoItem) {
   var mesHoje = mesDe_(hoje);
   var permitido = function (itemId) { return !filtro.itensPermitidos || filtro.itensPermitidos[String(Number(itemId))]; };
   var primeiroAno = Math.min(filtro.ano, filtro.comparado), ultimoAno = Math.max(filtro.ano, filtro.comparado);
-  var baixas = baixasDoPeriodo_(movimentos, { inicio: inicioDoMes_(primeiroAno + '-01'), fim: fimDoMes_(ultimoAno + '-12').getTime() - 1 }, config)
-    .filter(function (b) { return permitido(b.item_id); });
+  var periodo = { inicio: inicioDoMes_(primeiroAno + '-01'), fim: fimDoMes_(ultimoAno + '-12').getTime() - 1 };
+  var baixas = baixasDoPeriodo_(movimentos, periodo, config).filter(function (b) { return permitido(b.item_id); });
+  var entradas = movimentosDoPeriodo_(movimentos, periodo, config, ehChegada_).filter(function (m) { return permitido(m.item_id); });
   var medida = function (b) { return filtro.medida === 'reais' ? valorDe_(b.quantidade, b.valor_unitario) : Number(b.quantidade); };
 
   var porMes = {};
@@ -1049,7 +1130,12 @@ function calcularComparacaoAnos_(movimentos, filtro, config, hoje, categoriaDoIt
   });
   acumulado.diferenca = diferencaOuNull_(acumulado.a, acumulado.b);
   acumulado.variacao = variacao_(acumulado.a, acumulado.b);
+  // O que entrou de 1º de janeiro até o dia "ate" (aaaa-mm-dd).
+  var compradoAte = function (ate) {
+    return somarBaixas_(entradas.filter(function (m) { var dia = diaDe_(m.data_hora); return dia >= ate.slice(0, 4) + '-01-01' && dia <= ate; }));
+  };
   return { ano: filtro.ano, comparado: filtro.comparado, medida: filtro.medida, meses: meses, acumulado: acumulado,
+    comprado: { a: compradoAte(acumulado.ate), b: compradoAte(acumulado.ate_comparado) },
     resumo: { a: resumo(filtro.ano, 'a'), b: resumo(filtro.comparado, 'b') },
     por_motivo: ladosComVariacao_(porMotivo), por_categoria: ladosComVariacao_(porCategoria) };
 }

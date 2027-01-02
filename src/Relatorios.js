@@ -1,6 +1,6 @@
 /**
  * Relatorios.js
- * Relatórios de Ferramentas e insumos, de Máquinas e justificativa de compra.
+ * Relatórios de Ferramentas e insumos, de Máquinas, de Entradas, Comparar anos e justificativa de compra.
  * As contas estão em Calculos.js; aqui se lê a planilha e se colocam os nomes.
  */
 
@@ -29,6 +29,30 @@ function gerarRelatorioFerramentas(token, filtro) {
   });
   if (r.categoria_maior_perda) r.categoria_maior_perda = comNomeDaCategoria_(nomes)(r.categoria_maior_perda);
   r.baixas_por_turno = r.baixas_por_turno.map(textoDoTurno_);
+  r.inclui_simulado = origensDeRelatorio_(config).indexOf(ORIGENS.SIMULADO) >= 0;
+  return r;
+}
+
+/**
+ * Entradas: o que entrou, o que saiu e o que se perdeu no período.
+ * filtro = {inicio, fim, categoria_id, item_id}, como no de Ferramentas.
+ */
+function gerarRelatorioEntradas(token, filtro) {
+  validarSessao_(token);
+  filtro = filtro || {};
+  var config = lerConfig_();
+  var nomes = nomesParaTela_();
+  var itens = lerTabela_('itens');
+  var periodo = periodoDoFiltro_(filtro);
+  var r = calcularRelatorioEntradas_(lerMovimentosDesde_(periodo.inicio),
+    { inicio: periodo.inicio, fim: periodo.fim, hoje: new Date(), itensPermitidos: itensDoFiltro_(itens, filtro) }, config, categoriaDeCadaItem_());
+
+  var codigoItem = {};
+  itens.forEach(function (i) { codigoItem[Number(i.id)] = i.codigo; });
+  r.por_item = r.por_item.map(function (l) {
+    return Object.assign({ item: nomes.itens[l.item_id] || '', codigo: codigoItem[Number(l.item_id)] || '' }, l);
+  });
+  r.por_categoria = r.por_categoria.map(comNomeDaCategoria_(nomes));
   r.inclui_simulado = origensDeRelatorio_(config).indexOf(ORIGENS.SIMULADO) >= 0;
   return r;
 }

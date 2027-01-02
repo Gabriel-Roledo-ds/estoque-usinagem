@@ -229,10 +229,12 @@
   .lista-rosca > div:hover, .lista-acabam > div:hover { background: var(--claro); }
   /* Barras em HTML: nome e valor em cima, barra embaixo. */
   .barras-html { display: grid; gap: 6px; }
+  @media screen and (max-width: 600px) { .nomes-largos td:first-child { min-width: 170px; } } /* a tabela rola para o lado; o nome não fica espremido */
   .barra-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 3px; font-size: 14px; padding: 4px 2px; border-radius: 10px; }
   .barra-linha:hover { background: var(--claro); }
   .barra-trilho { grid-column: 1 / -1; grid-row: 2; height: 10px; background: var(--borda); border-radius: 5px; }
   .barra-trilho i { display: block; height: 100%; background: var(--azul); border-radius: 5px; }
+  .barras-html.de-perdas .barra-trilho i { background: #c8453b; } /* a cor das perdas no gráfico ao lado */
   .barra-valor { grid-column: 2; grid-row: 1; white-space: nowrap; text-align: right; }
   /* Busca do Início, ao lado do título. Os resultados abrem por cima da tela, sem empurrar nada. */
   .topo-direita { display: flex; gap: 10px; align-items: center; }
@@ -344,6 +346,7 @@
     .area-principal { max-width: none; padding: 0; }
     body { background: #fff; }
     .cartao, .quadros { border: 1px solid #ccc; border-radius: 10px; break-inside: avoid; }
+    .cartao.nomes-largos { break-inside: auto; } /* a tabela longa começa logo abaixo da curta, sem meia folha em branco */
     /* A faixa de números sai em fundo branco: não gasta tinta e lê melhor. */
     .quadros { background: none; padding: 12px 0; }
     .quadro { border-left-color: #ccc; padding: 0 12px; }

@@ -138,7 +138,7 @@ test('o menu do topo tem todas as telas, e Pedidos só com as compras ligadas', 
     'Início',
     'Registros: Entrada, Em uso, Baixa, Transferência, Ajuste',
     'Estoque',
-    'Relatórios: Ferramentas e insumos, Máquinas, Comparar anos',
+    'Relatórios: Ferramentas e insumos, Máquinas, Entradas, Comparar anos',
     'Histórico',
     'Cadastros: Itens, Máquinas e uso comum, Categorias, Usuários, Configurações'
   ];

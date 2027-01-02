@@ -36,6 +36,7 @@ test('limite de idas à planilha em cada chamada', function () {
   limite(contarIdas(app, function () { return app.carregarDados(tk); }), 21, 'abrir');
   limite(contarIdas(app, function () { return app.gerarRelatorioFerramentas(tk, { inicio: '2026-01-01', fim: '2026-12-31' }); }), 14, 'Ferramentas');
   limite(contarIdas(app, function () { return app.gerarRelatorioMaquinas(tk, { inicio: '2026-01-01', fim: '2026-12-31' }); }), 14, 'Máquinas');
+  limite(contarIdas(app, function () { return app.gerarRelatorioEntradas(tk, { inicio: '2026-01-01', fim: '2026-12-31' }); }), 14, 'Entradas');
   limite(contarIdas(app, function () { return app.compararAnos(tk, {}); }), 18, 'Comparar anos');
   limite(contarIdas(app, function () { return baixaDoEstoque(s, 'v1'); }), 19, 'salvar uma baixa');
   // Uma planilha sem nenhum pedido (compras nunca usadas) não lê pedidos nem entregas.

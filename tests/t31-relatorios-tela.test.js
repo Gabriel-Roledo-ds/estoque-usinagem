@@ -131,3 +131,24 @@ test('Comparar anos: em R$ os quadros vêm sem centavos e com o valor exato na d
   t.mostrarAnos(t.area, r, f);
   assert.match(texto(t.quadros()[2]), /Variação — sem baixas para comparar/);
 });
+
+test('Comparar anos: o quadro Comprado bate com o relatório Entradas nos dois anos e com a lista que o clique abre', function () {
+  [{}, { categoria_id: 2 }].forEach(function (escolha) {
+    ['unidades', 'reais'].forEach(function (medida) {
+      var t = relatorios(), app = t.servidor.app, tk = t.servidor.token;
+      var f = Object.assign({ ano: 2026, ano_comparado: 2025, medida: medida, categoria_id: '', item_id: '' }, escolha);
+      var r = JSON.parse(JSON.stringify(app.compararAnos(tk, f)));
+      var entradas = function (ano, ate) {
+        return JSON.parse(JSON.stringify(app.gerarRelatorioEntradas(tk, Object.assign({ inicio: ano + '-01-01', fim: ate }, escolha)).total.entradas));
+      };
+      assert.ok(r.comprado.a.quantidade > 0 && r.comprado.b.quantidade > 0);
+      assert.deepStrictEqual(r.comprado, { a: entradas(2026, r.acumulado.ate), b: entradas(2025, r.acumulado.ate_comparado) });
+      t.mostrarAnos(t.area, r, f);
+      var q = t.quadros()[3];
+      assert.strictEqual(texto(q.filhos[0]), 'Comprado em 2026');
+      assert.strictEqual(texto(q.filhos[1]), medida === 'reais' ? t.dinheiroInteiro(r.comprado.a.valor) : t.numeroBR(r.comprado.a.quantidade));
+      q.atributos.onclick();
+      assert.strictEqual(unidadesDaLista(t), r.comprado.a.quantidade);
+    });
+  });
+});

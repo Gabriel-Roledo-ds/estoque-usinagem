@@ -179,3 +179,25 @@ test('no celular, o número do primeiro mês não cobre o eixo nem a linha que s
   assert.ok(sobe.y > sobe.ponto);
   assert.ok(desce.y < desce.ponto);
 });
+
+test('colunas lado a lado: uma por série em cada mês, e as perdas dentro da coluna das baixas', function () {
+  var desenhar = function (largura, meses) {
+    var linhas = [['Mês', 'Entradas', 'Baixas', 'Perdas']];
+    for (var i = 0; i < meses; i++) linhas.push(['m' + i, 100, 80, i ? 20 : 0]);
+    return t.montarGrafico('colunas', linhas, ['#111111', '#222222', '#333333'], false, { ladoALado: true, dentroDe: { 2: 1 } }, largura);
+  };
+  [[750, 6], [580, 24], [330, 24]].forEach(function (caso) {
+    var lista = pedacos(desenhar(caso[0], caso[1]).svg).map(function (p) {
+      var d = p.match(/ d="M([\d.]+) ([\d.]+)V([\d.]+)/), direita = Number(p.match(/ d=".*V[\d.]+/)[0].match(/Q([\d.]+) [\d.]+ [\d.]+ [\d.]+V[\d.]+$/)[1]);
+      return { mes: Number(p.match(/data-linha="(\d+)"/)[1]), serie: Number(p.match(/data-coluna="(\d+)"/)[1]), x: Number(d[1]), base: Number(d[2]), direita: direita };
+    });
+    assert.strictEqual(lista.length, caso[1] * 3 - 1); // mês sem perda não ganha pedaço
+    var de = function (mes, serie) { return lista.filter(function (p) { return p.mes === mes && p.serie === serie; })[0]; };
+    for (var m = 1; m < caso[1]; m++) {
+      assert.strictEqual(de(m, 3).x, de(m, 2).x);               // a perda sai na coluna da baixa
+      assert.strictEqual(de(m, 3).base, de(m, 2).base);         // e começa do zero
+      assert.ok(de(m, 1).direita < de(m, 2).x, 'entrada e baixa não se cobrem');
+      assert.ok(de(m - 1, 2).direita < de(m, 1).x, 'um mês não encosta no outro');
+    }
+  });
+});
