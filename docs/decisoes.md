@@ -65,6 +65,11 @@ Ao clicar num número, numa barra ou numa linha, o app abre a lista de registros
 ### Perdas são separadas de desgaste
 O desgaste é o fim esperado de uma ferramenta. Quebra e extravio são o que dá para evitar. O app soma esses dois como "perdas". Ele não mostra um "custo médio por baixa", porque o preço varia demais de um item para outro e a média não diria nada.
 
+### A perda é comparada com o que foi comprado
+Saber que se perderam R$ 5 mil não diz se isso é muito. O relatório de Entradas põe a perda ao lado do que entrou no mesmo período: de cada R$ 100, quanto virou quebra ou extravio. Ele abre nos últimos 6 meses, e não em 3, porque as compras são espaçadas.
+
+**O custo:** a conta compara totais e não segue cada peça. A que quebrou neste mês pode ter sido comprada antes. Em períodos curtos, uma compra grande muda muito o resultado.
+
 ### Meses incompletos são marcados
 O mês atual, ou um mês cortado pelo período escolhido, pareceria uma queda no gráfico. Ele aparece com um asterisco e, na média mensal, conta só pela parte dos dias que entrou.
 

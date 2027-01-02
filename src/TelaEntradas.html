@@ -1,0 +1,176 @@
+<script>
+/**
+ * TelaEntradas.html
+ * Relatório de Entradas: quanto entrou, quanto saiu e quanto se perdeu no mesmo período.
+ * Tudo pode ser visto em R$ ou em unidades (filtro Medida): o servidor manda os dois, e a tela escolhe.
+ * As contas vêm prontas do servidor (gerarRelatorioEntradas). Filtros, tabelas, barras e PDF são os de TelaRelatorios.html.
+ */
+var MESES_DE_ENTRADAS = 6; // compras são espaçadas: 3 meses mostrariam pouco
+var CORES_DO_CRUZAMENTO = ['#2f6db5', '#a9b4c4', '#c8453b']; // entradas, baixas e perdas
+
+var filtroEntradas = null;
+
+function relatorioEntradas(area) {
+  if (!filtroEntradas) filtroEntradas = Object.assign(periodoPadrao(MESES_DE_ENTRADAS), { medida: 'reais', categoria_id: '', item_id: '' });
+  relatorioDoPeriodo(area, filtroEntradas, function (resultado, filtro) {
+    filtroEntradas = filtro;
+    return chamar('gerarRelatorioEntradas', filtro).then(function (r) { mostrarEntradas(resultado, r); });
+  });
+}
+
+/** O que muda entre R$ e unidades. campo é o nome usado nas somas do servidor: {quantidade, valor}. */
+function medidaDasEntradas(emReais) {
+  return emReais ?
+    { emReais: true, campo: 'valor', cem: 'R$ 100', exato: dinheiro, curto: dinheiroInteiro } :
+    { emReais: false, campo: 'quantidade', cem: '100 unidades', exato: numeroBR, curto: numeroBR };
+}
+
+function mostrarEntradas(area, r) {
+  area.innerHTML = '';
+  var f = filtroEntradas;
+  var medida = medidaDasEntradas(f.medida !== 'unidades');
+  var periodo = dataBR(f.inicio) + ' a ' + dataBR(f.fim);
+  var filtros = 'medida ' + (medida.emReais ? 'R$' : 'unidades') + ' · ' + categoriaEItem(f);
+  // Filtros do relatório que valem também para a lista de registros de cada clique.
+  var base = { inicio: f.inicio, fim: f.fim, categoria_id: f.categoria_id, item_id: f.item_id, regras_de_relatorio: true };
+  r.por_item = daMaiorEntrada(r.por_item, medida);
+  r.por_categoria = daMaiorEntrada(r.por_categoria, medida);
+  area.appendChild(cabecalhoDeImpressao('Relatório de entradas', periodo, filtros));
+  area.appendChild(topoDoRelatorio('De ' + periodo, r.inclui_simulado, filtros,
+    'Entrada = o que chegou ao setor. Perdas = quebra + extravio.', medida.emReais ? avisoSemPreco(r.unidades_sem_preco) : null));
+  area.appendChild(el('div', { class: 'quadros' }, quadrosDeEntradas(r, base, periodo, medida)));
+  if (r.por_item.length) {
+    area.appendChild(doisCartoes(cartaoDoCruzamento(r.meses, base, medida), cartaoPerdaPorCategoria(r.por_categoria, base, medida), true));
+    tabelasDeEntradas(area, r, base, medida);
+  } else {
+    area.appendChild(el('section', { class: 'cartao' }, el('p', { class: 'dica' }, 'Nenhuma entrada nem baixa no período. Mude as datas ou os filtros e clique em "Gerar".')));
+  }
+  area.appendChild(comoLer([
+    'Entrada = o que chegou: o registro Entrada e o Em uso com "Entrada direta". Ajustes de contagem ficam fora.',
+    'R$ das entradas = quantidade × o preço de cada entrada.',
+    'Diferença = entradas − baixas. Não é a variação exata do estoque, porque os ajustes de contagem ficam fora.',
+    'Perda a cada ' + medida.cem + ' = perdas (quebra + extravio) ÷ entradas × 100, no mesmo período. Compara os totais: a peça perdida pode ter entrado antes. Em períodos curtos, uma compra grande muda muito esse número.',
+    'Preço = o da última entrada do período. A % é a mudança desde a primeira entrada do período.'
+  ]));
+}
+
+/** As linhas da maior entrada para a menor, na medida escolhida; no empate, a de maior perda. */
+function daMaiorEntrada(linhas, medida) {
+  var c = medida.campo;
+  return linhas.slice().sort(function (a, b) { return b.entradas[c] - a.entradas[c] || b.perdas[c] - a.perdas[c]; });
+}
+
+function avisoSemPreco(unidades) {
+  if (!unidades) return null;
+  var texto = unidades === 1 ? '1 unidade entrou sem preço e vale R$ 0 aqui.' : numeroBR(unidades) + ' unidades entraram sem preço e valem R$ 0 aqui.';
+  return el('p', { class: 'alerta' }, texto + ' Informe o preço no cadastro do item para as próximas entradas contarem.');
+}
+
+/** "R$ 14", "R$ 4,5" ou, em unidades, "14" e "4,5". "—" = não houve entrada nesta medida. */
+function perdaPor100(l, medida) {
+  var v = l.perda_por_100[medida.campo];
+  if (v === null) return '—';
+  return (medida.emReais ? 'R$ ' : '') + numeroBR(v >= 10 ? Math.round(v) : v);
+}
+
+/** Com sinal: "+R$ 320" ou "−R$ 1.200". formatar recebe o número sem sinal. */
+function comSinal(v, formatar) { return (v > 0 ? '+' : v < 0 ? '−' : '') + formatar(Math.abs(v)); }
+
+/** A medida escolhida em cima e a outra embaixo. */
+function quadrosDeEntradas(r, base, periodo, medida) {
+  var t = r.total, c = medida.campo;
+  var outra = function (soma) { return medida.emReais ? numeroBR(soma.quantidade) + (soma.quantidade === 1 ? ' unidade' : ' unidades') : dinheiroInteiro(soma.valor); };
+  var abrir = function (filtro, titulo) { return function () { verRegistros(base, filtro, titulo + ' de ' + periodo); }; };
+  var daSoma = function (titulo, soma, filtro) {
+    return quadro(titulo, medida.curto(soma[c]), outra(soma), '', abrir(filtro, titulo), { dica: dinheiro(soma.valor) });
+  };
+  var maior = r.por_item.filter(function (l) { return l.entradas[c] > 0; })[0]; // a lista já vem da maior entrada para a menor
+  var tituloDoMaior = medida.emReais ? 'Item com mais gasto' : 'Item com mais entradas';
+  return [
+    daSoma('Entradas', t.entradas, { grupo: 'entradas' }),
+    daSoma('Baixas', t.baixas, {}),
+    quadro('Diferença', comSinal(t.diferenca[c], medida.curto), textoDaDiferenca(t.diferenca[c]), '', null, { dica: comSinal(t.diferenca[c], medida.exato) }),
+    daSoma('Perdas', t.perdas, { grupo: 'perdas' }),
+    quadro('Perda a cada ' + medida.cem, perdaPor100(t, medida), t.perda_por_100[c] === null ? 'sem entrada no período' : 'que entraram', '', null, { dica: contaDaPerda(t, medida) }),
+    maior ? quadro(tituloDoMaior, medida.curto(maior.entradas[c]), maior.item, '',
+      abrir({ grupo: 'entradas', item_id: maior.item_id }, 'Entradas de ' + maior.item), { dica: dinheiro(maior.entradas.valor) }) :
+      quadro(tituloDoMaior, '—', 'nenhuma entrada no período')
+  ];
+}
+
+/** A conta por extenso, para a dica: "R$ 5.077,30 em perdas ÷ R$ 34.372,40 em entradas". */
+function contaDaPerda(l, medida) {
+  return medida.exato(l.perdas[medida.campo]) + ' em perdas ÷ ' + medida.exato(l.entradas[medida.campo]) + ' em entradas';
+}
+
+function textoDaDiferenca(valor) {
+  if (!valor) return 'entrou o mesmo que saiu';
+  return valor > 0 ? 'entrou mais do que saiu' : 'saiu mais do que entrou';
+}
+
+/** Duas colunas por mês: Entradas e Baixas. As perdas são parte das baixas: um pedaço vermelho dentro da coluna delas. */
+function cartaoDoCruzamento(meses, base, medida) {
+  var c = medida.campo, unidade = medida.emReais ? 'R$' : 'unidades';
+  var grafico = el('div', { class: 'grafico' });
+  var linhas = [['Mês', 'Entradas', 'Baixas', 'Perdas (parte das baixas)']].concat(meses.map(function (m) { return [m.mes, m.entradas[c], m.baixas[c], m.perdas[c]]; }));
+  desenharGrafico(grafico, 'colunas', linhas, CORES_DO_CRUZAMENTO, false, {
+    meses: meses, ladoALado: true, dentroDe: { 2: 1 }, formatarDica: medida.exato, descricao: 'Entradas, baixas e perdas de cada mês, em ' + unidade,
+    aoClicar: function (i, coluna) {
+      var qual = [{ grupo: 'entradas' }, {}, { grupo: 'perdas' }][coluna - 1];
+      verRegistros(base, Object.assign({ mes: meses[i].mes }, qual), ['Entradas', 'Baixas', 'Perdas'][coluna - 1] + ' de ' + mesBR(meses[i].mes));
+    }
+  });
+  return el('section', { class: 'cartao' }, [el('h3', {}, 'Entradas, baixas e perdas por mês (' + unidade + ')'), grafico, notaMesesIncompletos(meses)]);
+}
+
+/** Barras, da maior perda a cada 100 para a menor. Sem entrada no período não há conta: a categoria vai para a frase embaixo. */
+function cartaoPerdaPorCategoria(categorias, base, medida) {
+  var conta = function (l) { return l.perda_por_100[medida.campo]; };
+  var comConta = categorias.filter(function (l) { return conta(l) !== null; }).sort(function (a, b) { return conta(b) - conta(a); });
+  var semConta = categorias.filter(function (l) { return conta(l) === null && l.perdas.quantidade; });
+  var maior = comConta.length ? conta(comConta[0]) : 0;
+  var barras = comConta.map(function (l) {
+    return barraClicavel(l.categoria, maior ? conta(l) / maior : 0, perdaPor100(l, medida), contaDaPerda(l, medida),
+      function () { verRegistros(base, { grupo: 'perdas', categoria_id: valorOuVazio(l.categoria_id) }, 'Perdas de ' + l.categoria); });
+  });
+  return el('section', { class: 'cartao' }, [el('h3', {}, 'Perda a cada ' + medida.cem + ', por categoria'),
+    barras.length ? el('div', { class: 'barras-html de-perdas' }, barras) : el('p', { class: 'dica' }, 'Sem entrada no período para fazer a conta.'),
+    semConta.length ? el('p', { class: 'secundario' }, 'Com perda, mas sem entrada no período: ' + semConta.map(function (l) { return l.categoria; }).join(', ') + '.') : null]);
+}
+
+function tabelasDeEntradas(area, r, base, medida) {
+  var c = medida.campo, tituloDaPerda = 'Perda a cada ' + medida.cem;
+  // Clicar numa linha abre as entradas dela; se não houve nenhuma, abre as baixas.
+  var abrirLinha = function (l, filtro, nome) {
+    var houve = l.entradas.quantidade > 0;
+    verRegistros(base, Object.assign(houve ? { grupo: 'entradas' } : {}, filtro), (houve ? 'Entradas de ' : 'Baixas de ') + nome);
+  };
+  // As curtas primeiro: no PDF, completam a primeira folha.
+  var colunas = ['Entradas', 'Baixas', 'Diferença', 'Perdas', tituloDaPerda];
+  var numeros = function (l) {
+    return [medida.exato(l.entradas[c]), medida.exato(l.baixas[c]), comSinal(l.diferenca[c], medida.exato), medida.exato(l.perdas[c]), perdaPor100(l, medida)];
+  };
+  area.appendChild(el('section', { class: 'cartao' }, [el('h3', {}, 'Por mês'), tabelaDeMeses(tabelaSimples(['Mês'].concat(colunas), r.meses.map(function (m) {
+    return [mesBR(m.mes) + (m.parcial ? '*' : '')].concat(numeros(m));
+  }), function (i) { abrirLinha(r.meses[i], { mes: r.meses[i].mes }, mesBR(r.meses[i].mes)); }, [1, 2, 3, 4]), r.meses.length)]));
+  area.appendChild(cartaoTabela('Por categoria', ['Categoria'].concat(colunas), r.por_categoria.map(function (l) { return [l.categoria].concat(numeros(l)); }),
+    function (i) { abrirLinha(r.por_categoria[i], { categoria_id: valorOuVazio(r.por_categoria[i].categoria_id) }, r.por_categoria[i].categoria); }, [1, 2, 3, 4]));
+  // As quantidades aparecem sempre; em R$, entram também o gasto e as perdas em dinheiro.
+  var doMeio = medida.emReais ? ['Entradas (R$)', 'Perdas (R$)'] : ['Perdas'];
+  var porItem = cartaoTabela('Por item', ['Item', 'Entrou', 'Saiu', 'Diferença'].concat(doMeio, [tituloDaPerda, 'Preço']), r.por_item.map(function (l) {
+    var perdas = medida.emReais ? [dinheiro(l.entradas.valor), dinheiro(l.perdas.valor)] : [numeroBR(l.perdas.quantidade)];
+    return [l.item + (l.codigo ? ' · ' + l.codigo : ''), l.entradas.quantidade, l.baixas.quantidade, comSinal(l.diferenca.quantidade, numeroBR)]
+      .concat(perdas, [perdaPor100(l, medida), precoComVariacao(l)]);
+  }), function (i) { abrirLinha(r.por_item[i], { item_id: r.por_item[i].item_id }, r.por_item[i].item); }, medida.emReais ? [3, 4, 5, 6] : [3, 4, 5]);
+  porItem.className += ' nomes-largos';
+  area.appendChild(porItem);
+}
+
+/** O preço da última entrada do período e, se mudou desde a primeira, a % em cinza: "R$ 41,00 +6,5%". */
+function precoComVariacao(l) {
+  if (l.preco_final === null) return '—';
+  if (!l.preco_variacao) return dinheiro(l.preco_final);
+  return el('span', { title: 'De ' + dinheiro(l.preco_inicial) + ' para ' + dinheiro(l.preco_final) + ' no período' },
+    [dinheiro(l.preco_final), el('span', { class: 'pct' }, ' ' + comSinal(l.preco_variacao, numeroBR) + '%')]);
+}
+</script>

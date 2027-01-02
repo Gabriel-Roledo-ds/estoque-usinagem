@@ -27,6 +27,11 @@ Os relatórios separam as baixas por motivo, máquina, item e mês, e mostram qu
 
 ![Relatório de ferramentas, com o valor das baixas por motivo e a evolução de cada mês](docs/imagens/relatorio.png)
 
+### De cada R$ 100 comprados, quanto se perde?
+O relatório de entradas compara o que chegou, o que saiu e o que se perdeu com quebra e extravio, em R$ ou em unidades. Ele mostra em quais categorias a perda pesa mais e se um item ficou mais caro.
+
+![Relatório de entradas, com as entradas, as baixas e as perdas de cada mês e a perda a cada R$ 100 por categoria](docs/imagens/entradas.png)
+
 *Todas as imagens usam dados fictícios.*
 
 ## O que mais ele faz

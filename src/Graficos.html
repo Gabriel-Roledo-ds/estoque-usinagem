@@ -37,6 +37,8 @@ var NOMES_MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', '
  *   normal: {media, minimo, maximo}: linha tracejada na média e faixa sombreada entre os limites;
  *   destacados: {0: true}: só estas linhas ganham número, em outra cor; maiorDoEixo: para dois gráficos na mesma escala;
  *   larguraDoRotulo: em pixels, para rótulos mais curtos que "jan/25";
+ *   ladoALado: true põe uma coluna por série em cada mês; dentroDe: {2: 1} desenha a série 2 dentro da coluna da série 1,
+ *     da qual ela faz parte;
  *   passoDosRotulos: 5 mostra um rótulo a cada 5; centro: ['607', 'unidades'] no meio da rosca;
  *   altura: em pixels, no computador; descricao: texto para leitor de tela;
  *   aoClicar(linha, coluna): posição em "linhas" (linha 0 = a primeira de dados); no total, a coluna depois da última série.
@@ -146,7 +148,7 @@ function corpoComEixos(g) {
   var util = g.altura - MARGENS.topo - MARGENS.baixo;
   g.x = function (i) { return g.esquerda + g.passo * (i + 0.5); };            // meio do mês i
   g.y = function (v) { return MARGENS.topo + util * (1 - v / topo); };        // altura do valor v
-  return gradeDoEixo(g, topo, passo) + faixaDoNormal(g) + faixas(g) + rotulosDeBaixo(g) + (g.tipo === 'linha' ? desenhoDasLinhas(g) : desenhoDasColunas(g));
+  return gradeDoEixo(g, topo, passo) + faixaDoNormal(g) + faixas(g) + rotulosDeBaixo(g) + (g.tipo === 'linha' ? desenhoDasLinhas(g) : g.opcoes.ladoALado ? colunasLadoALado(g) : desenhoDasColunas(g));
 }
 
 function gradeDoEixo(g, topo, passo) {
@@ -310,6 +312,26 @@ function desenhoDasColunas(g) {
     var total = comTotal && textos[i] && (!marcados || marcados[i]) ?
       textoSvg(g.x(i), g.y(totais[i]) - 6, textos[i], 'total' + (g.opcoes.aoClicar ? ' clicavel' : ''), 'middle', clique) : '';
     return pedacosDaColuna(g, l, i, x, largura) + total;
+  }).join('');
+}
+
+/** Uma coluna por série em cada mês. A série que está em dentroDe não ganha lugar: sai por cima da coluna de que faz parte. */
+function colunasLadoALado(g) {
+  var dentroDe = g.opcoes.dentroDe || {};
+  var comLugar = g.nomes.map(function (_, k) { return k; }).filter(function (k) { return dentroDe[k] === undefined; });
+  var respiro = g.passo > 40 ? 3 : 1;
+  var largura = Math.max(2, Math.min(34, (g.passo * 0.74 - respiro * (comLugar.length - 1)) / comLugar.length));
+  var todas = largura * comLugar.length + respiro * (comLugar.length - 1);
+  var ordem = comLugar.concat(Object.keys(dentroDe).map(Number)); // as de dentro por último, para ficarem por cima
+  return g.valores.map(function (l, i) {
+    return ordem.map(function (k) {
+      if (!Number(l[k])) return '';
+      var lugar = comLugar.indexOf(dentroDe[k] === undefined ? k : dentroDe[k]);
+      var x = g.x(i) - todas / 2 + lugar * (largura + respiro);
+      var altura = Math.max(1, g.y(0) - g.y(Number(l[k])));
+      var raio = dentroDe[k] === undefined ? Math.min(5, largura / 2, altura) : 0; // o topo reto mostra que é um pedaço
+      return '<path class="pedaco" fill="' + g.cores[k] + '" data-linha="' + i + '" data-coluna="' + (k + 1) + '" d="' + retangulo(x, g.y(0) - altura, largura, altura, raio, 0) + '"/>';
+    }).join('');
   }).join('');
 }
 

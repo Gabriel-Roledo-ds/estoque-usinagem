@@ -4,6 +4,7 @@
  * Relatórios, escolhidos pelo menu Relatórios:
  * - Ferramentas e insumos: faixa de números, valor por motivo, tendência, baixas por mês, gasto por máquina e, embaixo, as tabelas.
  * - Máquinas: baixas e R$ por máquina, motivo, categoria e turno.
+ * - Entradas: em TelaEntradas.html; usa as partes comuns daqui.
  * - Comparar anos: as baixas de um ano contra as de outro, mês a mês.
  * - Sugestão de compra de um item (sem entrada no menu): abre pelo "Por quê?" da Lista de compras.
  * O PDF sai pela impressão do navegador. Gráficos e tabelas usam as mesmas contas.
@@ -31,6 +32,7 @@ registrarTela('relatorios', {
       // Sem aba, abre Ferramentas e insumos.
       var aba = parametros.aba || 'ferramentas';
       if (aba === 'maquinas') relatorioMaquinas(area);
+      else if (aba === 'entradas') relatorioEntradas(area);
       else if (aba === 'anos') relatorioAnos(area);
       else relatorioFerramentas(area);
     }).catch(function (erro) { area.innerHTML = ''; mostrarAviso(erro.message, 'erro'); });
@@ -167,10 +169,10 @@ function linhaProjecao(rotulo, quantidade, cobertura, periodo) {
 
 /* ---------- Partes comuns dos relatórios do período ---------- */
 
-/** Começo do mês de dois meses atrás até hoje. */
-function periodoPadrao() {
+/** Os últimos "meses" meses, contando o atual: do dia 1º do primeiro até hoje. */
+function periodoPadrao(meses) {
   var d = new Date();
-  var inicio = new Date(d.getFullYear(), d.getMonth() - 2, 1);
+  var inicio = new Date(d.getFullYear(), d.getMonth() - (meses - 1), 1);
   return { inicio: inicio.getFullYear() + '-' + String(inicio.getMonth() + 1).padStart(2, '0') + '-01', fim: hojeTexto() };
 }
 
@@ -317,11 +319,20 @@ function cartaoDeFiltros(campos, gerar, textoBotao) {
 var filtroFerramentas = null;
 
 function relatorioFerramentas(area) {
-  if (!filtroFerramentas) filtroFerramentas = Object.assign(periodoPadrao(), { categoria_id: '', item_id: '' });
-  var ini = el('input', { type: 'date', value: filtroFerramentas.inicio });
-  var fim = el('input', { type: 'date', value: filtroFerramentas.fim });
-  var cat = seletor(opcoesCategorias(), filtroFerramentas.categoria_id);
-  var item = seletorItemDoRelatorio(filtroFerramentas.categoria_id, filtroFerramentas.item_id);
+  if (!filtroFerramentas) filtroFerramentas = Object.assign(periodoPadrao(3), { categoria_id: '', item_id: '' });
+  relatorioDoPeriodo(area, filtroFerramentas, function (resultado, filtro) {
+    filtroFerramentas = filtro;
+    return chamar('gerarRelatorioFerramentas', filtro).then(function (r) { mostrarFerramentas(resultado, r); });
+  });
+}
+
+/** Filtros De, Até, Categoria e Item, já gerando ao abrir; com atual.medida, também Medida. gerar(lugar do resultado, filtro escolhido) devolve a promessa. */
+function relatorioDoPeriodo(area, atual, gerar) {
+  var ini = el('input', { type: 'date', value: atual.inicio });
+  var fim = el('input', { type: 'date', value: atual.fim });
+  var medida = atual.medida ? seletor([{ valor: 'reais', texto: 'R$' }, { valor: 'unidades', texto: 'Unidades' }], atual.medida) : null;
+  var cat = seletor(opcoesCategorias(), atual.categoria_id);
+  var item = seletorItemDoRelatorio(atual.categoria_id, atual.item_id);
   var campoItem = campo('Item', item);
   // Ao trocar a categoria, a lista de itens passa a mostrar só os itens dela.
   cat.addEventListener('change', function () {
@@ -330,9 +341,10 @@ function relatorioFerramentas(area) {
     item = novo;
   });
   var resultado = el('div');
-  var filtros = cartaoDeFiltros([campo('De', ini), campo('Até', fim), campo('Categoria', cat), campoItem], function () {
-    filtroFerramentas = { inicio: ini.value, fim: fim.value, categoria_id: cat.value, item_id: item.value };
-    return chamar('gerarRelatorioFerramentas', filtroFerramentas).then(function (r) { mostrarFerramentas(resultado, r); });
+  var filtros = cartaoDeFiltros([campo('De', ini), campo('Até', fim), medida ? campo('Medida', medida) : null, campo('Categoria', cat), campoItem], function () {
+    var filtro = { inicio: ini.value, fim: fim.value, categoria_id: cat.value, item_id: item.value };
+    if (medida) filtro.medida = medida.value;
+    return gerar(resultado, filtro);
   });
   area.innerHTML = '';
   area.appendChild(filtros.elemento);
@@ -350,13 +362,18 @@ function seletorItemDoRelatorio(categoriaId, valorAtual) {
   return seletor([{ valor: '', texto: 'Todos' }].concat(itens), valorAtual);
 }
 
+/** "categoria Fresa · item todos": os filtros escolhidos, por nome. */
+function categoriaEItem(f) {
+  return 'categoria ' + ((buscarNaLista('categorias', f.categoria_id) || {}).nome || 'todas') +
+    ' · item ' + ((buscarNaLista('itens', f.item_id) || {}).descricao || 'todos');
+}
+
 /** Na ordem: topo, faixa de números, quatro cartões e, embaixo, as tabelas. */
 function mostrarFerramentas(area, r) {
   area.innerHTML = '';
   var f = filtroFerramentas;
   var periodo = dataBR(f.inicio) + ' a ' + dataBR(f.fim);
-  var filtros = 'categoria ' + ((buscarNaLista('categorias', f.categoria_id) || {}).nome || 'todas') +
-    ' · item ' + ((buscarNaLista('itens', f.item_id) || {}).descricao || 'todos');
+  var filtros = categoriaEItem(f);
   // Filtros do relatório que valem também para a lista de registros de cada clique.
   var base = { inicio: f.inicio, fim: f.fim, categoria_id: f.categoria_id, item_id: f.item_id, regras_de_relatorio: true };
   var motivos = motivosNaTela(r.por_motivo);
@@ -429,17 +446,22 @@ var MAXIMO_DE_BARRAS = 8;
 function cartaoGastoPorMaquina(r, base) {
   var maquinas = r.por_maquina.filter(function (l) { return l.valor > 0; }).sort(function (a, b) { return b.valor - a.valor; });
   var barras = maquinas.slice(0, MAXIMO_DE_BARRAS).map(function (l) {
-    var abrir = function () { verRegistros(base, { maquina_uso_id: valorOuVazio(l.maquina_uso_id) }, 'Baixas na máquina ' + l.maquina); };
-    return acionavelPeloTeclado(el('div', { class: 'barra-linha clicavel', onclick: abrir, title: dinheiro(l.valor) }, [
-      el('span', { class: 'barra-nome' }, l.maquina),
-      el('span', { class: 'barra-trilho' }, el('i', { style: 'width:' + (l.valor / maquinas[0].valor * 100).toFixed(1) + '%' })),
-      el('b', { class: 'barra-valor' }, dinheiroInteiro(l.valor) + ' · ' + Math.round(l.valor / r.valor_baixas * 100) + '%')
-    ]), abrir);
+    return barraClicavel(l.maquina, l.valor / maquinas[0].valor, dinheiroInteiro(l.valor) + ' · ' + Math.round(l.valor / r.valor_baixas * 100) + '%', dinheiro(l.valor),
+      function () { verRegistros(base, { maquina_uso_id: valorOuVazio(l.maquina_uso_id) }, 'Baixas na máquina ' + l.maquina); });
   });
   var resto = maquinas.length - barras.length;
   return el('section', { class: 'cartao' }, [el('h3', {}, 'Gasto por máquina'),
     barras.length ? el('div', { class: 'barras-html' }, barras) : el('p', { class: 'dica' }, 'Nenhuma baixa com valor no período.'),
     resto > 0 ? el('p', { class: 'secundario' }, 'Mais ' + resto + ' na tabela abaixo.') : null]);
+}
+
+/** Uma barra em HTML: o nome e o texto em cima, a barra embaixo. tamanho vai de 0 a 1 (1 = a maior da lista). */
+function barraClicavel(nome, tamanho, texto, dica, abrir) {
+  return acionavelPeloTeclado(el('div', { class: 'barra-linha clicavel', onclick: abrir, title: dica }, [
+    el('span', { class: 'barra-nome' }, nome),
+    el('span', { class: 'barra-trilho' }, el('i', { style: 'width:' + (tamanho * 100).toFixed(1) + '%' })),
+    el('b', { class: 'barra-valor' }, texto)
+  ]), abrir);
 }
 
 /** As tabelas do relatório. */
@@ -513,7 +535,7 @@ function cartaoAjustes(ajustes, aoClicarMes) {
 var filtroMaquinas = null;
 
 function relatorioMaquinas(area) {
-  if (!filtroMaquinas) filtroMaquinas = Object.assign(periodoPadrao(), { setor: '', maquina_id: '' });
+  if (!filtroMaquinas) filtroMaquinas = Object.assign(periodoPadrao(3), { setor: '', maquina_id: '' });
   var ini = el('input', { type: 'date', value: filtroMaquinas.inicio });
   var fim = el('input', { type: 'date', value: filtroMaquinas.fim });
   var setor = seletor([{ valor: '', texto: 'Todos' }].concat(App.dados.setores.map(function (s) { return { valor: s, texto: s }; })), filtroMaquinas.setor);
@@ -659,8 +681,7 @@ function mostrarAnos(area, r, f) {
   };
   // Um dos anos começa no meio porque os registros começam nele: a comparação não vale para o ano inteiro.
   var anoIncompleto = [r.ano, r.comparado].filter(function (a) { return r.dados_desde > a + '-01-01' && r.dados_desde.slice(0, 4) === String(a); })[0];
-  var filtros = 'medida ' + (emReais ? 'R$' : 'unidades') + ' · categoria ' + ((buscarNaLista('categorias', f.categoria_id) || {}).nome || 'todas') +
-    ' · item ' + ((buscarNaLista('itens', f.item_id) || {}).descricao || 'todos');
+  var filtros = 'medida ' + (emReais ? 'R$' : 'unidades') + ' · ' + categoriaEItem(f);
   var titulo = r.ano + ' comparado com ' + r.comparado;
   // Filtros do relatório que valem para a lista de registros de cada clique.
   var base = { categoria_id: f.categoria_id, item_id: f.item_id, regras_de_relatorio: true };
@@ -684,6 +705,9 @@ function mostrarAnos(area, r, f) {
     // Número vermelho quando as baixas sobem e verde quando caem, como o selo do Início.
     quadro('Variação', porcento(ac.variacao), ac.variacao === null ? 'sem baixas para comparar' : (ac.diferenca > 0 ? 'a mais' : 'a menos') + ' que em ' + r.comparado,
       ac.variacao === null || !ac.diferenca ? '' : (ac.diferenca > 0 ? 'vermelho' : 'verde')),
+    quadroDoComprado(r, function () {
+      verRegistros(base, { inicio: r.ano + '-01-01', fim: ac.ate, grupo: 'entradas' }, 'Entradas de 01/01 a ' + dataBR(ac.ate).slice(0, 5) + ' de ' + r.ano);
+    }),
     quadroDaMedia(r), quadroForaDoComum(r)
   ]));
 
@@ -732,9 +756,19 @@ function mostrarAnos(area, r, f) {
   area.appendChild(comoLer([
     'Variação % = (ano − ano comparado) ÷ ano comparado. Sem % quando o ano comparado não teve baixa.',
     'Os quadros e as tabelas por motivo e por categoria comparam o mesmo período nos dois anos. O gráfico e a tabela de meses mostram os meses inteiros; o mês de hoje ainda está em andamento.',
+    'Comprado = tudo o que entrou no setor, como no relatório Entradas, no mesmo período dos dois anos. Entrada sem preço vale R$ 0.',
     'Média e mediana = só dos meses completos. Se as duas ficam longe uma da outra, algum mês puxou a média.',
     'Mês fora do comum = longe da média do próprio ano mais do que os meses dele costumam variar (média ± 2 desvios padrão). Não quer dizer ruim: abaixo do normal pode ser economia ou baixa que ninguém registrou.'
   ]));
+}
+
+/** O que entrou no ano: a medida escolhida em cima; embaixo, a outra medida e o ano comparado. */
+function quadroDoComprado(r, abrir) {
+  var emReais = r.medida === 'reais', a = r.comprado.a, b = r.comprado.b;
+  var naMedida = function (soma) { return emReais ? dinheiroInteiro(soma.valor) : numeroBR(soma.quantidade); };
+  var outra = emReais ? numeroBR(a.quantidade) + (a.quantidade === 1 ? ' unidade' : ' unidades') : dinheiroInteiro(a.valor);
+  return quadro('Comprado em ' + r.ano, naMedida(a), [outra, ['Em ' + r.comparado, naMedida(b)]], '', abrir,
+    { dica: 'O que entrou de 01/01 a ' + dataBR(r.acumulado.ate).slice(0, 5) + ': ' + dinheiro(a.valor) + ' em ' + r.ano + ' e ' + dinheiro(b.valor) + ' em ' + r.comparado + '.' });
 }
 
 /* ---------- Média e meses fora do comum ---------- */
